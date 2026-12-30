@@ -1554,10 +1554,10 @@ export function buildUserAvatar() {
   const kneeL = legLeft.knee;
   const kneeR = legRight.knee;
 
-  // Tailored charcoal blazer torso (open front showing white shirt)
+  // Tailored charcoal blazer torso (open front showing white shirt on -Z FRONT!)
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.86, 8, 14), frontSuitMat);
   torso.scale.set(1.16, 1.0, 0.7);
-  torso.rotation.y = Math.PI;
+  torso.rotation.y = Math.PI / 2;
   torso.position.y = 2.08;
   torso.castShadow = true;
   g.add(torso);
@@ -1612,9 +1612,9 @@ export function buildUserAvatar() {
   head.castShadow = true;
   headGroup.add(head);
 
-  // Guaranteed front-facing (-Z) feathered face plate so Deepesh's face is ALWAYS crisp & dead-center!
-  const facePlate = new THREE.Mesh(new THREE.CircleGeometry(0.515, 28), faceMat);
-  facePlate.position.set(0, -0.02, -0.49);
+  // Guaranteed front-facing (-Z) feathered face plate proud of r=0.54 head sphere (ZERO clipping!)
+  const facePlate = new THREE.Mesh(new THREE.CircleGeometry(0.49, 28), faceMat);
+  facePlate.position.set(0, -0.02, -0.56);
   facePlate.rotation.y = Math.PI;
   headGroup.add(facePlate);
 
