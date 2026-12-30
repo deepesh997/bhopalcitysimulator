@@ -27,6 +27,7 @@ export const STOPS = [
 ];
 
 export const DEFAULT_PROFILE = {
+  playerName: "",
   cash: CONFIG.startingCash,
   xp: 0,
   level: 1,
@@ -41,6 +42,7 @@ export function loadProfile() {
     if (!raw) return { ...DEFAULT_PROFILE };
     const parsed = JSON.parse(raw);
     return {
+      playerName: typeof parsed.playerName === "string" ? parsed.playerName.trim().slice(0, 20) : "",
       cash: Math.max(0, Math.floor(Number(parsed.cash) || DEFAULT_PROFILE.cash)),
       xp: Math.max(0, Math.floor(Number(parsed.xp) || 0)),
       level: Math.max(1, Math.floor(Number(parsed.level) || 1)),

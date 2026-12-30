@@ -17,7 +17,9 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CONFIG, STOPS, loadProfile, saveProfile } from "./config.js";
-import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar } from "./world.js";
+import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel } from "./world.js";
+import { createTextTexture } from "./textures.js";
+import { MultiplayerService } from "./multiplayerService.js";
 import { TimeService } from "./timeService.js";
 import { WeatherService } from "./weatherService.js";
 import { AudioService } from "./audioService.js";
@@ -66,9 +68,12 @@ const $ = (id) => document.getElementById(id);
 const canvas = $("game-canvas");
 const startOverlay = $("start-overlay");
 const playBtn = $("play-btn");
+const playerNameInput = $("player-name-input");
+const nameError = $("name-error");
 const walletCard = $("wallet-card");
 const cashDisplay = $("cash-display");
 const metaDisplay = $("meta-display");
+const playersDisplay = $("players-display");
 const gpsCard = $("gps-card");
 const gpsArrow = $("gps-arrow");
 const gpsTitle = $("gps-title");
@@ -135,6 +140,13 @@ function showToast(kind, en, hi) {
 function updateProfileUI() {
   cashDisplay.textContent = formatINR(profile.cash);
   metaDisplay.textContent = `Lv.${profile.level} • ${profile.completedRides} rides`;
+  if (playersDisplay) {
+    const liveCount = multiplayer.getConnectedCount();
+    const labelName = profile.playerName || "You";
+    playersDisplay.textContent = liveCount > 1
+      ? `👥 ${liveCount} Live Players • ${cityPlayers.length} Residents`
+      : `👥 1 You (${labelName}) • ${cityPlayers.length} Residents`;
+  }
 }
 
 function updateJobUI() {
@@ -275,6 +287,75 @@ const rainSystem = new THREE.Points(rainGeo, rainMat);
 rainSystem.visible = false;
 scene.add(rainSystem);
 
+// --- Real-Time Live Players (other tabs/windows visible in 3D with their entered name & vehicle) ---
+const remotePlayers = new Map(); // id -> { group, avatar, vehicleMesh, vehicleId, mode, x, z, heading }
+
+function buildRemoteNameBadge(name) {
+  const tex = createTextTexture(name, "LIVE PLAYER", "#065f46", "#ecfdf5", 256, 84);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.96, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(2.4, 0.78, 1);
+  sprite.renderOrder = 20;
+  return sprite;
+}
+
+function syncRemotePlayerVisual(peer) {
+  let rec = remotePlayers.get(peer.id);
+  if (!rec) {
+    const group = new THREE.Group();
+    const avatar = buildPlayerCharacter(peer.name, "Live", 0x10b981, 0x0f172a, "#047857");
+    const badge = buildRemoteNameBadge(peer.name);
+    badge.position.set(0, 5.1, 0);
+    group.add(avatar);
+    group.add(badge);
+    group.position.set(peer.x, 0.3, peer.z);
+    scene.add(group);
+    rec = { group, avatar, badge, vehicleMesh: null, vehicleId: null, mode: peer.mode, name: peer.name, x: peer.x, z: peer.z, heading: peer.heading };
+    remotePlayers.set(peer.id, rec);
+  }
+  if (rec.name !== peer.name) {
+    rec.name = peer.name;
+    const oldMap = rec.badge.material.map;
+    rec.badge.material.map = createTextTexture(peer.name, "LIVE PLAYER", "#065f46", "#ecfdf5", 256, 84);
+    rec.badge.material.needsUpdate = true;
+    oldMap?.dispose?.();
+  }
+  if (peer.mode === "driving") {
+    rec.avatar.visible = false;
+    rec.badge.position.set(0, 5.3, 0);
+    if (rec.vehicleId !== peer.vehicleId) {
+      if (rec.vehicleMesh) rec.group.remove(rec.vehicleMesh);
+      rec.vehicleMesh = buildVehicleMesh(peer.vehicleId, buildAutoRickshaw);
+      rec.vehicleId = peer.vehicleId;
+      rec.group.add(rec.vehicleMesh);
+    }
+    rec.vehicleMesh.visible = true;
+  } else {
+    if (rec.vehicleMesh) rec.vehicleMesh.visible = false;
+    rec.avatar.visible = true;
+    rec.badge.position.set(0, 4.9, 0);
+  }
+}
+
+function removeRemotePlayer(peerId) {
+  const rec = remotePlayers.get(peerId);
+  if (!rec) return;
+  scene.remove(rec.group);
+  remotePlayers.delete(peerId);
+}
+
+const multiplayer = new MultiplayerService({
+  onJoin: (peer) => {
+    syncRemotePlayerVisual(peer);
+    if (started) showToast("success", `${peer.name} joined Bhopal!`, `${peer.name} भोपाल में शामिल हुए!`);
+  },
+  onLeave: (peer) => {
+    removeRemotePlayer(peer.id);
+    if (started) showToast("info", `${peer.name} left`, `${peer.name} चले गए`);
+  },
+  onPeersChange: () => updateProfileUI(),
+});
+
 // --- Player's custom avatar ("Deepesh • दीपेश") wrapped in modular CharacterController ---
 const playerMesh = buildUserAvatar();
 const characterCtrl = new CharacterController(playerMesh);
@@ -290,6 +371,14 @@ const riderMesh = buildUserAvatar();
 if (riderMesh.children[0]) riderMesh.children[0].visible = false;
 const riderSprite = riderMesh.children.find((c) => c.isSprite);
 if (riderSprite) riderSprite.visible = false;
+
+// Pre-fill saved player name on start overlay & sync avatar labels
+if (playerNameInput && profile.playerName) {
+  playerNameInput.value = profile.playerName;
+  const hiLabel = profile.playerName.toLowerCase() === "deepesh" ? "दीपेश" : "You • आप";
+  setAvatarLabel(playerMesh, profile.playerName, hiLabel);
+  setAvatarLabel(riderMesh, profile.playerName, hiLabel);
+}
 
 const RIDER_MOUNTS = {
   auto:      { x: 0,    y: 0.72, z: 0.1,   scale: 0.8,  grip: [-0.66, 2.22, -0.96] },
@@ -802,12 +891,30 @@ function drawRoadMap(ctx, w, h, target, routePoints, showLabels = false) {
   ctx.fillStyle = "#f97316";
   for (const n of npcVehicles) ctx.fillRect(toX(n.mesh.position.x) - 2, toY(n.mesh.position.z) - 2, 4, 4);
 
-  // Free-roaming Bhopal players
+  // Free-roaming Bhopal residents
   for (const p of cityPlayers) {
     ctx.fillStyle = p.dot;
     ctx.beginPath();
     ctx.arc(toX(p.x), toY(p.z), showLabels ? 4.5 : 3.2, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  // Live connected players (other tabs/windows)
+  for (const peer of multiplayer.getPeers()) {
+    const rx = toX(peer.x), ry = toY(peer.z);
+    ctx.fillStyle = "#10b981";
+    ctx.beginPath();
+    ctx.arc(rx, ry, showLabels ? 6.5 : 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#ecfdf5";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    if (showLabels) {
+      ctx.fillStyle = "#a7f3d0";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(peer.name, rx, ry - 9);
+    }
   }
 
   if (target) {
@@ -935,7 +1042,30 @@ document.querySelectorAll(".touch-btn").forEach((btn) => {
   btn.addEventListener("pointerleave", off);
 });
 
-playBtn.addEventListener("click", () => {
+function startGame() {
+  const enteredName = (playerNameInput?.value || "").trim().slice(0, 20);
+  if (!enteredName) {
+    if (nameError) nameError.classList.remove("hidden");
+    playerNameInput?.focus();
+    return;
+  }
+  if (nameError) nameError.classList.add("hidden");
+  profile.playerName = enteredName;
+  saveProfile(profile);
+
+  const hiLabel = enteredName.toLowerCase() === "deepesh" ? "दीपेश" : "You • आप";
+  setAvatarLabel(playerMesh, enteredName, hiLabel);
+  setAvatarLabel(riderMesh, enteredName, hiLabel);
+  multiplayer.setName(enteredName);
+  multiplayer.broadcastState({
+    x: vehicle.x,
+    z: vehicle.z,
+    heading: vehicle.heading,
+    mode: playerMode,
+    vehicleId: currentVehicleId,
+    speed: vehicle.speed,
+  }, true);
+
   started = true;
   audioService.unlock();
   // Gently hint landscape orientation on mobile devices when supported
@@ -951,7 +1081,18 @@ playBtn.addEventListener("click", () => {
   applyEnvironment();
   const mMode = audioService.getMusicMode();
   musicBtn.textContent = mMode.id === "off" ? "🔇" : "♪";
-  showToast("info", `Bhopal Radio: ${mMode.label} playing! Press ♪ to switch`, `भोपाल रेडियो: ${mMode.hi} शुरू!`);
+  showToast("info", `Welcome ${enteredName}! Bhopal Radio: ${mMode.label}`, `स्वागत है ${enteredName}! भोपाल रेडियो शुरू!`);
+}
+
+playBtn.addEventListener("click", startGame);
+playerNameInput?.addEventListener("input", () => {
+  if (nameError && playerNameInput.value.trim()) nameError.classList.add("hidden");
+});
+playerNameInput?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    startGame();
+  }
 });
 
 musicBtn.addEventListener("click", () => {
@@ -1255,6 +1396,32 @@ function animate(now) {
 
     checkMissionProgress();
     updateGps();
+
+    // Broadcast own live position & smoothly interpolate visible remote players
+    const myX = playerMode === "driving" ? vehicle.x : human.x;
+    const myZ = playerMode === "driving" ? vehicle.z : human.z;
+    const myH = playerMode === "driving" ? vehicle.heading : human.heading;
+    multiplayer.broadcastState({
+      x: myX,
+      z: myZ,
+      heading: myH,
+      mode: playerMode,
+      vehicleId: currentVehicleId,
+      speed: playerMode === "driving" ? vehicle.speed : 0,
+    });
+    multiplayer.pruneStale();
+    for (const peer of multiplayer.getPeers()) {
+      syncRemotePlayerVisual(peer);
+      const rec = remotePlayers.get(peer.id);
+      if (!rec) continue;
+      const k = 1 - Math.exp(-10 * dt);
+      rec.group.position.x += (peer.x - rec.group.position.x) * k;
+      rec.group.position.z += (peer.z - rec.group.position.z) * k;
+      let dh = peer.heading - rec.group.rotation.y;
+      while (dh > Math.PI) dh -= Math.PI * 2;
+      while (dh < -Math.PI) dh += Math.PI * 2;
+      rec.group.rotation.y += dh * k;
+    }
   } else {
     const t = now * 0.00022;
     camera.position.set(Math.cos(t) * 36, 17, 12 + Math.sin(t) * 28);

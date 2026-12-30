@@ -1735,8 +1735,17 @@ export function buildUserAvatar() {
   sprite.scale.set(1.9, 0.62, 1);
   g.add(sprite);
 
-  g.userData = { legL, legR, kneeL, kneeR, armL, armR, elbowL, elbowR, headGroup };
+  g.userData = { legL, legR, kneeL, kneeR, armL, armR, elbowL, elbowR, headGroup, labelSprite: sprite };
   return g;
+}
+
+export function setAvatarLabel(avatarGroup, nameEn, nameHi = "", bgHex = "#181b20", fgHex = "#f8fafc") {
+  const sprite = avatarGroup?.userData?.labelSprite;
+  if (!sprite) return;
+  const oldMap = sprite.material.map;
+  sprite.material.map = createTextTexture(nameEn || "Player", nameHi, bgHex, fgHex, 256, 84);
+  sprite.material.needsUpdate = true;
+  if (oldMap && oldMap.dispose) oldMap.dispose();
 }
 
 export function buildRajuCharacter() {
