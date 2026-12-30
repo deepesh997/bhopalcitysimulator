@@ -1345,191 +1345,211 @@ export function buildPlayerCharacter(nameEn, nameHi, shirtHex = 0x06b6d4, pantsH
 }
 
 export function buildUserAvatar() {
-  // Stylized avatar inspired by Deepesh: warm skin tone, side-parted dark hair,
-  // defined brows, mustache & light stubble, gentle smile, crisp white collared button-down shirt.
+  // Stylized Deepesh avatar matching reference: charcoal-black tailored blazer,
+  // open white button-down shirt, dark trousers, crisp white sneakers,
+  // side-parted dark hair, expressive brows, mustache/stubble, and friendly smile.
   const g = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xc98c62, roughness: 0.62 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
-  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.78 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xc98c62, roughness: 0.6 });
+  const suitMat = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.78, metalness: 0.05 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f5, roughness: 0.55 });
+  const soleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 });
   const hairMat = new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: 0.88 });
 
   g.add(makeContactShadow(0.95, 0.95, 0.3));
 
-  // Crisp button-down shirt torso texture (open collar + buttons + left chest pocket)
-  const shirtCanvas = document.createElement("canvas");
-  shirtCanvas.width = 256;
-  shirtCanvas.height = 256;
-  const sCtx = shirtCanvas.getContext("2d");
-  sCtx.fillStyle = "#f8fafc";
+  // Tailored charcoal blazer torso texture (open lapels revealing crisp white button-down shirt)
+  const suitCanvas = document.createElement("canvas");
+  suitCanvas.width = 256;
+  suitCanvas.height = 256;
+  const sCtx = suitCanvas.getContext("2d");
+  // Dark charcoal blazer base
+  sCtx.fillStyle = "#22262b";
   sCtx.fillRect(0, 0, 256, 256);
-  // Subtle fabric center placket & buttons
+  // Crisp white shirt V-center opening
+  sCtx.fillStyle = "#f8fafc";
+  sCtx.beginPath();
+  sCtx.moveTo(92, 0);
+  sCtx.lineTo(164, 0);
+  sCtx.lineTo(148, 256);
+  sCtx.lineTo(108, 256);
+  sCtx.closePath();
+  sCtx.fill();
+  // Shirt placket & buttons
   sCtx.strokeStyle = "#cbd5e1";
-  sCtx.lineWidth = 3;
+  sCtx.lineWidth = 2;
   sCtx.beginPath(); sCtx.moveTo(128, 0); sCtx.lineTo(128, 256); sCtx.stroke();
   sCtx.fillStyle = "#e2e8f0";
-  for (const by of [62, 108, 154, 200]) {
-    sCtx.beginPath(); sCtx.arc(128, by, 5, 0, Math.PI * 2); sCtx.fill();
-    sCtx.stroke();
+  for (const by of [68, 118, 168, 218]) {
+    sCtx.beginPath(); sCtx.arc(128, by, 4, 0, Math.PI * 2); sCtx.fill();
   }
-  // Open neck V-cut
+  // Open skin V-neck at collar
   sCtx.fillStyle = "#c98c62";
   sCtx.beginPath();
-  sCtx.moveTo(106, 0); sCtx.lineTo(150, 0); sCtx.lineTo(128, 42); sCtx.closePath(); sCtx.fill();
-  // Left chest pocket
-  sCtx.strokeStyle = "#cbd5e1";
-  sCtx.strokeRect(156, 92, 46, 54);
-  const shirtTex = new THREE.CanvasTexture(shirtCanvas);
-  shirtTex.colorSpace = THREE.SRGBColorSpace;
-  const frontShirtMat = new THREE.MeshStandardMaterial({ map: shirtTex, roughness: 0.72 });
+  sCtx.moveTo(110, 0); sCtx.lineTo(146, 0); sCtx.lineTo(128, 36); sCtx.closePath(); sCtx.fill();
+  // Blazer lapels & pocket line
+  sCtx.strokeStyle = "#111317";
+  sCtx.lineWidth = 5;
+  sCtx.beginPath(); sCtx.moveTo(88, 0); sCtx.lineTo(106, 256); sCtx.stroke();
+  sCtx.beginPath(); sCtx.moveTo(168, 0); sCtx.lineTo(150, 256); sCtx.stroke();
+  sCtx.fillStyle = "#181b20";
+  sCtx.fillRect(174, 86, 46, 6);
+  // Subtle jacket buttons
+  sCtx.fillStyle = "#111317";
+  for (const jb of [162, 206]) {
+    sCtx.beginPath(); sCtx.arc(96, jb, 6, 0, Math.PI * 2); sCtx.fill();
+  }
+  const suitTex = new THREE.CanvasTexture(suitCanvas);
+  suitTex.colorSpace = THREE.SRGBColorSpace;
+  const frontSuitMat = new THREE.MeshStandardMaterial({ map: suitTex, roughness: 0.78 });
 
-  // Stylized face canvas texture (side-parted brow line, warm eyes, mustache, stubble & friendly smile)
+  // Stylized warm face canvas texture (expressive big eyes, thick brows, mustache/stubble, smile)
   const faceCanvas = document.createElement("canvas");
   faceCanvas.width = 256;
   faceCanvas.height = 256;
   const fCtx = faceCanvas.getContext("2d");
   fCtx.fillStyle = "#c98c62";
   fCtx.fillRect(0, 0, 256, 256);
-  // Subtle light beard/stubble along jaw & chin
-  fCtx.fillStyle = "rgba(38, 30, 24, 0.34)";
-  fCtx.beginPath();
-  fCtx.ellipse(128, 188, 76, 54, 0, 0, Math.PI * 2);
-  fCtx.fill();
+  // Light beard/stubble along jaw & chin
+  fCtx.fillStyle = "rgba(38, 30, 24, 0.36)";
+  fCtx.beginPath(); fCtx.ellipse(128, 190, 78, 56, 0, 0, Math.PI * 2); fCtx.fill();
   fCtx.fillStyle = "#c98c62";
-  fCtx.beginPath();
-  fCtx.ellipse(128, 152, 56, 26, 0, 0, Math.PI * 2);
-  fCtx.fill();
-  // Defined natural eyebrows
+  fCtx.beginPath(); fCtx.ellipse(128, 152, 58, 28, 0, 0, Math.PI * 2); fCtx.fill();
+  // Thick expressive eyebrows
   fCtx.strokeStyle = "#181512";
-  fCtx.lineWidth = 9;
+  fCtx.lineWidth = 11;
   fCtx.lineCap = "round";
-  fCtx.beginPath(); fCtx.moveTo(74, 102); fCtx.quadraticCurveTo(96, 94, 114, 102); fCtx.stroke();
-  fCtx.beginPath(); fCtx.moveTo(142, 102); fCtx.quadraticCurveTo(160, 94, 182, 102); fCtx.stroke();
-  // Warm dark-brown eyes with soft catchlight
-  for (const ex of [96, 160]) {
-    fCtx.fillStyle = "#f8fafc";
-    fCtx.beginPath(); fCtx.ellipse(ex, 120, 14, 9, 0, 0, Math.PI * 2); fCtx.fill();
-    fCtx.fillStyle = "#2b1c12";
-    fCtx.beginPath(); fCtx.arc(ex, 120, 7.5, 0, Math.PI * 2); fCtx.fill();
+  fCtx.beginPath(); fCtx.moveTo(70, 98); fCtx.quadraticCurveTo(94, 88, 114, 98); fCtx.stroke();
+  fCtx.beginPath(); fCtx.moveTo(142, 98); fCtx.quadraticCurveTo(162, 88, 186, 98); fCtx.stroke();
+  // Friendly stylized larger eyes with bright catchlights
+  for (const ex of [94, 162]) {
     fCtx.fillStyle = "#ffffff";
-    fCtx.beginPath(); fCtx.arc(ex - 2.5, 117.5, 2.2, 0, Math.PI * 2); fCtx.fill();
+    fCtx.beginPath(); fCtx.ellipse(ex, 120, 17, 13, 0, 0, Math.PI * 2); fCtx.fill();
+    fCtx.fillStyle = "#24160d";
+    fCtx.beginPath(); fCtx.arc(ex, 121, 9.5, 0, Math.PI * 2); fCtx.fill();
+    fCtx.fillStyle = "#ffffff";
+    fCtx.beginPath(); fCtx.arc(ex - 3.2, 117.5, 3, 0, Math.PI * 2); fCtx.fill();
   }
-  // Nose bridge shading
+  // Soft nose contour
   fCtx.strokeStyle = "rgba(120, 74, 44, 0.45)";
   fCtx.lineWidth = 4;
-  fCtx.beginPath(); fCtx.moveTo(128, 124); fCtx.lineTo(124, 148); fCtx.lineTo(136, 150); fCtx.stroke();
+  fCtx.beginPath(); fCtx.moveTo(128, 126); fCtx.lineTo(123, 148); fCtx.lineTo(136, 151); fCtx.stroke();
   // Groomed mustache
-  fCtx.fillStyle = "#241d18";
+  fCtx.fillStyle = "#211a15";
   fCtx.beginPath();
-  fCtx.moveTo(96, 164);
-  fCtx.quadraticCurveTo(128, 152, 160, 164);
-  fCtx.quadraticCurveTo(128, 170, 96, 164);
+  fCtx.moveTo(94, 164);
+  fCtx.quadraticCurveTo(128, 151, 162, 164);
+  fCtx.quadraticCurveTo(128, 171, 94, 164);
   fCtx.fill();
-  // Friendly relaxed closed smile
+  // Warm closed-mouth smile
   fCtx.strokeStyle = "#8a4f42";
-  fCtx.lineWidth = 5;
+  fCtx.lineWidth = 5.5;
   fCtx.beginPath();
-  fCtx.moveTo(106, 175);
-  fCtx.quadraticCurveTo(128, 188, 150, 175);
+  fCtx.moveTo(104, 176);
+  fCtx.quadraticCurveTo(128, 190, 152, 176);
   fCtx.stroke();
 
   const faceTex = new THREE.CanvasTexture(faceCanvas);
   faceTex.colorSpace = THREE.SRGBColorSpace;
-  const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.62 });
+  const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.6 });
 
-  // Legs + shoes
-  const legGeo = new THREE.CapsuleGeometry(0.19, 0.92, 6, 12);
-  const legL = new THREE.Mesh(legGeo, pantsMat);
-  legL.position.set(-0.25, 0.78, 0);
+  // Tailored dark trousers + crisp white sneakers
+  const legGeo = new THREE.CapsuleGeometry(0.185, 0.92, 6, 12);
+  const legL = new THREE.Mesh(legGeo, suitMat);
+  legL.position.set(-0.23, 0.78, 0);
   legL.castShadow = true;
   g.add(legL);
-  const legR = new THREE.Mesh(legGeo, pantsMat);
-  legR.position.set(0.25, 0.78, 0);
+  const legR = new THREE.Mesh(legGeo, suitMat);
+  legR.position.set(0.23, 0.78, 0);
   legR.castShadow = true;
   g.add(legR);
 
-  for (const lx of [-0.25, 0.25]) {
-    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), shoeMat);
-    shoe.scale.set(0.95, 0.55, 1.45);
-    shoe.position.set(lx, 0.14, -0.08);
-    g.add(shoe);
+  for (const lx of [-0.23, 0.23]) {
+    const sneaker = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8), shoeMat);
+    sneaker.scale.set(0.95, 0.56, 1.5);
+    sneaker.position.set(lx, 0.14, -0.09);
+    g.add(sneaker);
+    const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.23, 0.08, 12), soleMat);
+    sole.scale.set(0.98, 1, 1.52);
+    sole.position.set(lx, 0.05, -0.09);
+    g.add(sole);
   }
 
-  // Confident upright white button-down torso + shirt collar
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.46, 0.84, 8, 14), frontShirtMat);
-  torso.scale.set(1.2, 1.0, 0.74);
+  // Tailored charcoal blazer torso (open front showing white shirt)
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.86, 8, 14), frontSuitMat);
+  torso.scale.set(1.16, 1.0, 0.7);
   torso.rotation.y = Math.PI;
   torso.position.y = 2.08;
   torso.castShadow = true;
   g.add(torso);
 
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.075, 8, 16), shirtMat);
+  // Crisp white shirt collar peeking above blazer
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.065, 8, 16), shirtMat);
   collar.rotation.x = Math.PI / 2;
-  collar.position.y = 2.74;
+  collar.position.y = 2.75;
   g.add(collar);
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.34, 10), skinMat);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.195, 0.32, 10), skinMat);
   neck.position.y = 2.88;
   g.add(neck);
 
-  // Relaxed white-sleeved arms + warm hands
-  const armGeo = new THREE.CapsuleGeometry(0.15, 0.84, 6, 10);
+  // Tucked-in blazer sleeves (x = ±0.58 fixes wide shoulder gap!) + white shirt cuff + warm hands
+  const armGeo = new THREE.CapsuleGeometry(0.145, 0.82, 6, 10);
   const armL = new THREE.Group();
-  const armLMesh = new THREE.Mesh(armGeo, shirtMat);
+  const armLMesh = new THREE.Mesh(armGeo, suitMat);
   armLMesh.castShadow = true;
   armL.add(armLMesh);
-  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.135, 10, 8), skinMat);
-  handL.position.y = -0.5;
+  const cuffL = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.1, 10), shirtMat);
+  cuffL.position.y = -0.44;
+  armL.add(cuffL);
+  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), skinMat);
+  handL.position.y = -0.54;
   armL.add(handL);
-  armL.position.set(-0.74, 2.16, 0);
+  armL.position.set(-0.58, 2.15, 0);
   g.add(armL);
 
   const armR = armL.clone();
-  armR.position.set(0.74, 2.16, 0);
+  armR.position.set(0.58, 2.15, 0);
   g.add(armR);
 
-  // Head group (for natural idle head nod/sway!)
+  // Slightly larger stylized head group (matches the clean avatar proportions!)
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, 3.36, 0);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.47, 20, 16), skinMat);
+  headGroup.position.set(0, 3.4, 0);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.54, 22, 16), skinMat);
   head.castShadow = true;
   headGroup.add(head);
 
-  // Curved face decal mapped cleanly on the front (-Z)
   const facePlate = new THREE.Mesh(
-    new THREE.SphereGeometry(0.478, 16, 14, -Math.PI * 0.38, Math.PI * 0.76, Math.PI * 0.24, Math.PI * 0.56),
+    new THREE.SphereGeometry(0.548, 16, 14, -Math.PI * 0.38, Math.PI * 0.76, Math.PI * 0.24, Math.PI * 0.56),
     faceMat
   );
   facePlate.rotation.y = -Math.PI / 2;
   headGroup.add(facePlate);
 
-  // Ears
-  for (const ex of [-0.46, 0.46]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), skinMat);
+  for (const ex of [-0.53, 0.53]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), skinMat);
     ear.scale.set(0.55, 1.1, 0.8);
     ear.position.set(ex, -0.02, 0.02);
     headGroup.add(ear);
   }
 
-  // Neat side-parted dark hair with natural volume
   const hairCap = new THREE.Mesh(
-    new THREE.SphereGeometry(0.495, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.53),
+    new THREE.SphereGeometry(0.565, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
     hairMat
   );
-  hairCap.position.set(0, 0.06, 0.03);
+  hairCap.position.set(0, 0.07, 0.03);
   headGroup.add(hairCap);
-  const hairSweep = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), hairMat);
+  const hairSweep = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 10), hairMat);
   hairSweep.scale.set(1.25, 0.55, 0.9);
-  hairSweep.position.set(0.08, 0.42, -0.14);
+  hairSweep.position.set(0.09, 0.48, -0.16);
   hairSweep.rotation.z = -0.18;
   headGroup.add(hairSweep);
   g.add(headGroup);
 
-  // Subtle compact floating name tag
-  const labelTex = createTextTexture("Deepesh", "दीपेश", "#1e293b", "#f8fafc", 256, 84);
+  const labelTex = createTextTexture("Deepesh", "दीपेश", "#181b20", "#f8fafc", 256, 84);
   const labelMat = new THREE.SpriteMaterial({ map: labelTex, transparent: true, opacity: 0.9, depthTest: true });
   const sprite = new THREE.Sprite(labelMat);
-  sprite.position.set(0, 4.42, 0);
+  sprite.position.set(0, 4.55, 0);
   sprite.scale.set(1.9, 0.62, 1);
   g.add(sprite);
 
