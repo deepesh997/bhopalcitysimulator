@@ -308,6 +308,7 @@ function switchVehicle(id) {
   autoMesh.rotation.y = vehicle.heading;
   scene.add(autoMesh);
   attachRiderToVehicle(spec.id, autoMesh);
+  syncSeatedPassenger();
   vehicle.speed = 0;
   vehicle.lean = 0;
   garageModal.classList.add("hidden");
@@ -779,14 +780,49 @@ function updateBeaconVisual() {
   passengerNpc.visible = !!(mission && mission.stage === "pickup");
   beaconGroup.position.set(target.x, 0, target.z);
   beaconGroup.visible = true;
+  syncSeatedPassenger();
 }
 
-// --- Missions ---
+// --- Seated Talking Passenger inside ALL 8 vehicles during active drop-off rides ---
+const seatedPassenger = buildPassengerNpc();
+if (seatedPassenger.children[0]) seatedPassenger.children[0].visible = false; // hide contact shadow
+const PASSENGER_SEATS = {
+  auto:      { x: 0.36,  y: 0.65, z: 1.5,   scale: 0.72, rotY: 0 },
+  tirrii:    { x: -0.95, y: 0.86, z: 1.45,  scale: 0.72, rotY: Math.PI / 2 }, // facing sideways on Tirrii bench!
+  scooter:   { x: 0,     y: 0.76, z: 1.15,  scale: 0.78, rotY: 0 },
+  bike:      { x: 0,     y: 0.82, z: 1.05,  scale: 0.78, rotY: 0 },
+  hatchback: { x: -0.68, y: 0.35, z: 0.05,  scale: 0.56, rotY: 0 },
+  suv:       { x: -0.78, y: 0.56, z: -0.05, scale: 0.58, rotY: 0 },
+  bus:       { x: -0.85, y: 1.25, z: -1.4,  scale: 0.76, rotY: 0 },
+  ferrari:   { x: 0.58,  y: 0.14, z: 0.15,  scale: 0.54, rotY: 0 },
+};
+
+function syncSeatedPassenger() {
+  const show = Boolean(mission && mission.stage === "dropoff");
+  if (!show) {
+    if (seatedPassenger.parent) seatedPassenger.parent.remove(seatedPassenger);
+    seatedPassenger.visible = false;
+    return;
+  }
+  const seat = PASSENGER_SEATS[currentVehicleId] || PASSENGER_SEATS.auto;
+  if (seatedPassenger.parent !== autoMesh) autoMesh.add(seatedPassenger);
+  seatedPassenger.position.set(seat.x, seat.y, seat.z);
+  seatedPassenger.rotation.set(0, seat.rotY, 0);
+  seatedPassenger.scale.setScalar(seat.scale);
+  seatedPassenger.visible = true;
+}
+
+// --- Missions & Natural Bhopal Passenger Ride Dialogue ---
 const HINDI_PASSENGER_LINES = [
   ["Bhaiya, thoda aaram se chalana!", "भैया, थोड़ा आराम से चलाना!"],
-  ["Yahin rok dijiye — dhanyavaad!", "यहीं रोक दीजिए — धन्यवाद!"],
-  ["MP Nagar se aage jaana hai.", "एमपी नगर से आगे जाना है।"],
+  ["Bhopal ka mausam aaj bada suhana hai!", "भोपाल का मौसम आज बड़ा सुहाना है!"],
+  ["Wahan chai aur poha-jalebi zabardast milta hai!", "वहाँ चाय और पोहा-जलेबी ज़बरदस्त मिलता है!"],
+  ["Aage left lena hai kya, bhaiya?", "आगे लेफ्ट लेना है क्या, भैया?"],
+  ["Mast gaana baj raha hai, radio tez karo!", "मस्त गाना बज रहा है, रेडियो तेज़ करो!"],
+  ["Yahin side mein rok dijiye — dhanyavaad!", "यहीं साइड में रोक दीजिए — धन्यवाद!"],
 ];
+let rideChatIdx = 0;
+let lastRideChatAt = 0;
 
 function startMission() {
   const stops = activeStops();
@@ -834,10 +870,14 @@ function checkMissionProgress() {
 
   if (mission.stage === "pickup") {
     mission.stage = "dropoff";
+    lastRideChatAt = performance.now();
     updateBeaconVisual();
     updateJobUI();
-    const line = HINDI_PASSENGER_LINES[0];
-    showToast("success", `Passenger onboard! ${line[0]} → ${mission.dropoff.nameEn}`, `${line[1]} → ${mission.dropoff.nameHi}`);
+    const en = `Bhaiya, jaldi se ${mission.dropoff.nameEn} le chalo!`;
+    const hi = `भैया, जल्दी से ${mission.dropoff.nameHi} ले चलो!`;
+    showToast("success", `Passenger seated! ${en}`, hi);
+    appendChatMessage("Passenger", en, "peer");
+    speechService.speak(hi, { role: "peer", preferHindi: true });
   } else {
     const fare = mission.fare;
     const xpGain = 35 + Math.floor(fare / 10);
@@ -853,6 +893,9 @@ function checkMissionProgress() {
     updateBeaconVisual();
     updateProfileUI();
     updateJobUI();
+    const byeHi = `धन्यवाद भैया! ये लीजिए आपका किराया ${fare} रुपये!`;
+    appendChatMessage("Passenger", `Dhanyavaad bhaiya! Here is your ₹${fare} fare!`, "peer");
+    speechService.speak(byeHi, { role: "peer", preferHindi: true });
     const msg = leveledUp
       ? [`Fare +₹${fare} • ★★★★★ • Level Up to Lv.${profile.level}!`, `₹${fare} मिले • अब लेवल ${profile.level}!`]
       : [`Fare +₹${fare} • ★★★★★ (+${xpGain} XP) — Dhanyavaad!`, `सवारी पूरी! ₹${fare} मिले (+${xpGain} XP) — धन्यवाद!`];
@@ -1769,6 +1812,16 @@ function animate(now) {
 
     checkMissionProgress();
     updateGps();
+
+    // Natural in-ride chatter from the seated passenger every ~14s!
+    if (mission && mission.stage === "dropoff" && now - lastRideChatAt > 14000) {
+      lastRideChatAt = now;
+      const [en, hi] = HINDI_PASSENGER_LINES[rideChatIdx % HINDI_PASSENGER_LINES.length];
+      rideChatIdx += 1;
+      showToast("info", `Passenger: ${en}`, `यात्री: ${hi}`);
+      appendChatMessage("Passenger", en, "peer");
+      speechService.speak(hi, { role: "peer", preferHindi: true });
+    }
 
     // Motu & Patlu gentle wave + proximity iconic dialogue triggers
     const ax = playerMode === "driving" ? vehicle.x : human.x;
