@@ -17,7 +17,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CONFIG, STOPS, loadProfile, saveProfile } from "./config.js";
-import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter } from "./world.js";
+import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar } from "./world.js";
 import { TimeService } from "./timeService.js";
 import { WeatherService } from "./weatherService.js";
 import { AudioService } from "./audioService.js";
@@ -226,6 +226,7 @@ function switchVehicle(id) {
   autoMesh.position.set(vehicle.x, 0.3, vehicle.z);
   autoMesh.rotation.y = vehicle.heading;
   scene.add(autoMesh);
+  attachRiderToVehicle(spec.id, autoMesh);
   vehicle.speed = 0;
   vehicle.lean = 0;
   garageModal.classList.add("hidden");
@@ -272,10 +273,41 @@ const rainSystem = new THREE.Points(rainGeo, rainMat);
 rainSystem.visible = false;
 scene.add(rainSystem);
 
-// --- Player Human Avatar ("You • आप") ---
-const playerMesh = buildPlayerCharacter("You", "आप", 0xf59e0b, 0x1e293b, "#1e293b");
+// --- Player's custom avatar ("Deepesh • दीपेश" — inspired by uploaded photo!) ---
+const playerMesh = buildUserAvatar();
 playerMesh.visible = false;
 scene.add(playerMesh);
+
+// Mounted rider clone clearly visible riding/driving ALL 6 vehicles!
+const riderMesh = buildUserAvatar();
+// Hide contact shadow & name tag while seated inside/on a vehicle for crisp look
+if (riderMesh.children[0]) riderMesh.children[0].visible = false;
+const riderSprite = riderMesh.children.find((c) => c.isSprite);
+if (riderSprite) riderSprite.visible = false;
+
+const RIDER_MOUNTS = {
+  auto:      { x: 0,    y: 0.95, z: 0.25,  scale: 0.78, armPitch: 0.95, legPitch: 1.15 },
+  scooter:   { x: 0,    y: 1.15, z: 0.55,  scale: 0.86, armPitch: 1.12, legPitch: 1.1 },
+  bike:      { x: 0,    y: 1.25, z: 0.55,  scale: 0.88, armPitch: 1.22, legPitch: 0.92 },
+  hatchback: { x: 0.68, y: 0.65, z: 0.05,  scale: 0.72, armPitch: 1.0,  legPitch: 1.15 }, // Right-hand drive (India!)
+  suv:       { x: 0.78, y: 1.1,  z: -0.05, scale: 0.78, armPitch: 1.0,  legPitch: 1.15 },
+  bus:       { x: 1.05, y: 1.45, z: -4.15, scale: 0.82, armPitch: 1.05, legPitch: 1.15 },
+};
+
+function attachRiderToVehicle(vehicleId, mesh) {
+  const m = RIDER_MOUNTS[vehicleId] || RIDER_MOUNTS.auto;
+  if (riderMesh.parent) riderMesh.parent.remove(riderMesh);
+  riderMesh.scale.setScalar(m.scale);
+  riderMesh.position.set(m.x, m.y, m.z);
+  riderMesh.rotation.set(0, 0, 0);
+  // Seated relaxed driving posture — arms forward gripping handlebar/wheel, legs bent naturally!
+  riderMesh.userData.armL.rotation.x = m.armPitch;
+  riderMesh.userData.armR.rotation.x = m.armPitch;
+  riderMesh.userData.legL.rotation.x = m.legPitch;
+  riderMesh.userData.legR.rotation.x = m.legPitch;
+  mesh.add(riderMesh);
+}
+attachRiderToVehicle("auto", autoMesh);
 
 // --- Free-Roaming Bhopal Residents (strictly locked to separate sidewalks — NEVER cross active lanes!) ---
 const NORTH_PROMENADE_WPS = [
@@ -541,6 +573,7 @@ function checkMissionProgress() {
 function togglePlayerMode() {
   if (playerMode === "driving") {
     playerMode = "walking";
+    riderMesh.visible = false;
     human.x = vehicle.x + Math.cos(vehicle.heading) * 4.2;
     human.z = vehicle.z - Math.sin(vehicle.heading) * 4.2;
     human.heading = vehicle.heading;
@@ -1150,6 +1183,16 @@ function animate(now) {
       playerMesh.userData.armL.rotation.x *= 0.85;
       playerMesh.userData.armR.rotation.x *= 0.85;
     }
+    // Confident natural breathing & subtle head sway while walking or standing
+    if (playerMesh.userData.headGroup) {
+      playerMesh.userData.headGroup.rotation.y = Math.sin(elapsedSec * 0.9) * 0.08;
+      playerMesh.userData.headGroup.rotation.x = Math.sin(elapsedSec * 1.4) * 0.03;
+    }
+    // Confident natural breathing & subtle head sway while walking or standing
+    if (playerMesh.userData.headGroup) {
+      playerMesh.userData.headGroup.rotation.y = Math.sin(elapsedSec * 0.9) * 0.08;
+      playerMesh.userData.headGroup.rotation.x = Math.sin(elapsedSec * 1.4) * 0.03;
+    }
     playerMesh.position.set(human.x, 0.3, human.z);
     playerMesh.rotation.y = human.heading;
     autoMesh.position.set(vehicle.x, 0.3, vehicle.z);
@@ -1176,10 +1219,13 @@ function animate(now) {
 
       const mode = CAMERA_MODES[camModeIdx];
       const sinH = Math.sin(vehicle.heading), cosH = Math.cos(vehicle.heading);
-      // Hide driver silhouette only in DRIVER/DASH views so it never clips the camera
-      if (autoMesh.userData.driverGroup) {
-        autoMesh.userData.driverGroup.visible = mode !== "DRIVER" && mode !== "DASH";
-      }
+      // Rider visible in CHASE/REAR/ORBIT on ALL 6 vehicles; hidden in 1st-person DRIVER/DASH & walking mode
+    riderMesh.visible = playerMode === "driving" && mode !== "DRIVER" && mode !== "DASH";
+    if (riderMesh.visible && riderMesh.userData.headGroup) {
+      // Natural head turn into corners + subtle breathing nod
+      riderMesh.userData.headGroup.rotation.y = steerDir * 0.24;
+      riderMesh.userData.headGroup.rotation.x = Math.sin(elapsedSec * 1.6) * 0.025;
+    }
       if (mode === "DRIVER") {
         // Unobstructed driver eye-level POV looking clearly down VIP Road above scaled dash/meter & handlebar!
         const forward = currentSpec.id === "auto" ? 0.55 : currentSpec.driverZ;
