@@ -1404,55 +1404,120 @@ export function buildUserAvatar() {
   suitTex.colorSpace = THREE.SRGBColorSpace;
   const frontSuitMat = new THREE.MeshStandardMaterial({ map: suitTex, roughness: 0.78 });
 
-  // Stylized warm face canvas texture (expressive big eyes, thick brows, mustache/stubble, smile)
+  // High-res (512x512) front-facing feathered face texture (ALWAYS centered & right-side up!)
   const faceCanvas = document.createElement("canvas");
-  faceCanvas.width = 256;
-  faceCanvas.height = 256;
+  faceCanvas.width = 512;
+  faceCanvas.height = 512;
   const fCtx = faceCanvas.getContext("2d");
-  fCtx.fillStyle = "#c98c62";
-  fCtx.fillRect(0, 0, 256, 256);
-  // Light beard/stubble along jaw & chin
-  fCtx.fillStyle = "rgba(38, 30, 24, 0.36)";
-  fCtx.beginPath(); fCtx.ellipse(128, 190, 78, 56, 0, 0, Math.PI * 2); fCtx.fill();
-  fCtx.fillStyle = "#c98c62";
-  fCtx.beginPath(); fCtx.ellipse(128, 152, 58, 28, 0, 0, Math.PI * 2); fCtx.fill();
-  // Thick expressive eyebrows
-  fCtx.strokeStyle = "#181512";
-  fCtx.lineWidth = 11;
-  fCtx.lineCap = "round";
-  fCtx.beginPath(); fCtx.moveTo(70, 98); fCtx.quadraticCurveTo(94, 88, 114, 98); fCtx.stroke();
-  fCtx.beginPath(); fCtx.moveTo(142, 98); fCtx.quadraticCurveTo(162, 88, 186, 98); fCtx.stroke();
-  // Friendly stylized larger eyes with bright catchlights
-  for (const ex of [94, 162]) {
-    fCtx.fillStyle = "#ffffff";
-    fCtx.beginPath(); fCtx.ellipse(ex, 120, 17, 13, 0, 0, Math.PI * 2); fCtx.fill();
-    fCtx.fillStyle = "#24160d";
-    fCtx.beginPath(); fCtx.arc(ex, 121, 9.5, 0, Math.PI * 2); fCtx.fill();
-    fCtx.fillStyle = "#ffffff";
-    fCtx.beginPath(); fCtx.arc(ex - 3.2, 117.5, 3, 0, Math.PI * 2); fCtx.fill();
-  }
-  // Soft nose contour
-  fCtx.strokeStyle = "rgba(120, 74, 44, 0.45)";
-  fCtx.lineWidth = 4;
-  fCtx.beginPath(); fCtx.moveTo(128, 126); fCtx.lineTo(123, 148); fCtx.lineTo(136, 151); fCtx.stroke();
-  // Groomed mustache
-  fCtx.fillStyle = "#211a15";
+
+  // Clear transparent background, paint feathered circular skin base
+  fCtx.clearRect(0, 0, 512, 512);
+  fCtx.save();
   fCtx.beginPath();
-  fCtx.moveTo(94, 164);
-  fCtx.quadraticCurveTo(128, 151, 162, 164);
-  fCtx.quadraticCurveTo(128, 171, 94, 164);
+  fCtx.arc(256, 256, 240, 0, Math.PI * 2);
+  fCtx.clip();
+
+  const skinGrad = fCtx.createRadialGradient(256, 220, 40, 256, 260, 240);
+  skinGrad.addColorStop(0, "#d99d72");
+  skinGrad.addColorStop(0.7, "#c98b5f");
+  skinGrad.addColorStop(1, "#a86e48");
+  fCtx.fillStyle = skinGrad;
+  fCtx.fillRect(0, 0, 512, 512);
+
+  // Hairline sweep across forehead
+  fCtx.fillStyle = "#16161a";
+  fCtx.beginPath();
+  fCtx.moveTo(0, 0);
+  fCtx.lineTo(512, 0);
+  fCtx.lineTo(512, 130);
+  fCtx.quadraticCurveTo(420, 75, 290, 92);
+  fCtx.quadraticCurveTo(160, 62, 0, 145);
+  fCtx.closePath();
   fCtx.fill();
-  // Warm closed-mouth smile
-  fCtx.strokeStyle = "#8a4f42";
-  fCtx.lineWidth = 5.5;
+
+  // Warm cheek contour shading
+  fCtx.fillStyle = "rgba(180, 92, 68, 0.14)";
+  fCtx.beginPath(); fCtx.ellipse(158, 292, 46, 28, 0, 0, Math.PI * 2); fCtx.fill();
+  fCtx.beginPath(); fCtx.ellipse(354, 292, 46, 28, 0, 0, Math.PI * 2); fCtx.fill();
+
+  // Light beard & jaw stubble fade
+  const beardGrad = fCtx.createRadialGradient(256, 390, 20, 256, 390, 175);
+  beardGrad.addColorStop(0, "rgba(32, 24, 19, 0.42)");
+  beardGrad.addColorStop(0.75, "rgba(32, 24, 19, 0.25)");
+  beardGrad.addColorStop(1, "rgba(32, 24, 19, 0)");
+  fCtx.fillStyle = beardGrad;
+  fCtx.beginPath(); fCtx.ellipse(256, 390, 165, 118, 0, 0, Math.PI * 2); fCtx.fill();
+
+  // Defined dark eyebrows (matches Deepesh's thick natural arch)
+  fCtx.strokeStyle = "#161210";
+  fCtx.lineWidth = 22;
+  fCtx.lineCap = "round";
+  fCtx.beginPath(); fCtx.moveTo(132, 196); fCtx.quadraticCurveTo(176, 174, 218, 196); fCtx.stroke();
+  fCtx.beginPath(); fCtx.moveTo(294, 196); fCtx.quadraticCurveTo(336, 174, 380, 196); fCtx.stroke();
+
+  // Expressive dark-brown eyes with iris ring & dual catchlights
+  for (const ex of [178, 334]) {
+    // Upper eyelid crease
+    fCtx.strokeStyle = "rgba(80, 46, 26, 0.55)";
+    fCtx.lineWidth = 5;
+    fCtx.beginPath(); fCtx.arc(ex, 244, 42, Math.PI * 1.15, Math.PI * 1.85); fCtx.stroke();
+    // Sclera
+    fCtx.fillStyle = "#f9fafb";
+    fCtx.beginPath(); fCtx.ellipse(ex, 244, 34, 24, 0, 0, Math.PI * 2); fCtx.fill();
+    // Dark brown iris & pupil
+    fCtx.fillStyle = "#3a2214";
+    fCtx.beginPath(); fCtx.arc(ex, 246, 18, 0, Math.PI * 2); fCtx.fill();
+    fCtx.fillStyle = "#120a06";
+    fCtx.beginPath(); fCtx.arc(ex, 246, 10, 0, Math.PI * 2); fCtx.fill();
+    // Catchlights
+    fCtx.fillStyle = "#ffffff";
+    fCtx.beginPath(); fCtx.arc(ex - 6, 239, 5.5, 0, Math.PI * 2); fCtx.fill();
+    fCtx.beginPath(); fCtx.arc(ex + 6, 252, 2.5, 0, Math.PI * 2); fCtx.fill();
+    // Lash line
+    fCtx.strokeStyle = "#120e0c";
+    fCtx.lineWidth = 7;
+    fCtx.beginPath(); fCtx.arc(ex, 246, 33, Math.PI * 1.12, Math.PI * 1.88); fCtx.stroke();
+  }
+
+  // Soft sculpted nose bridge, tip & nostrils
+  fCtx.strokeStyle = "rgba(128, 76, 44, 0.45)";
+  fCtx.lineWidth = 7;
+  fCtx.beginPath(); fCtx.moveTo(256, 224); fCtx.lineTo(246, 294); fCtx.stroke();
+  fCtx.fillStyle = "rgba(120, 68, 38, 0.35)";
+  fCtx.beginPath(); fCtx.ellipse(256, 304, 28, 12, 0, 0, Math.PI * 2); fCtx.fill();
+  fCtx.fillStyle = "rgba(62, 34, 18, 0.65)";
+  fCtx.beginPath(); fCtx.ellipse(240, 306, 8, 5, -0.3, 0, Math.PI * 2); fCtx.fill();
+  fCtx.beginPath(); fCtx.ellipse(272, 306, 8, 5, 0.3, 0, Math.PI * 2); fCtx.fill();
+
+  // Groomed mustache matching reference photo
+  fCtx.fillStyle = "#201813";
   fCtx.beginPath();
-  fCtx.moveTo(104, 176);
-  fCtx.quadraticCurveTo(128, 190, 152, 176);
+  fCtx.moveTo(180, 344);
+  fCtx.quadraticCurveTo(222, 318, 256, 326);
+  fCtx.quadraticCurveTo(290, 318, 332, 344);
+  fCtx.quadraticCurveTo(290, 356, 256, 346);
+  fCtx.quadraticCurveTo(222, 356, 180, 344);
+  fCtx.fill();
+
+  // Warm natural closed-mouth smile
+  fCtx.fillStyle = "#b06e62";
+  fCtx.beginPath();
+  fCtx.moveTo(202, 366);
+  fCtx.quadraticCurveTo(256, 396, 310, 366);
+  fCtx.quadraticCurveTo(256, 376, 202, 366);
+  fCtx.fill();
+  fCtx.strokeStyle = "#6e3930";
+  fCtx.lineWidth = 6;
+  fCtx.beginPath();
+  fCtx.moveTo(198, 364);
+  fCtx.quadraticCurveTo(256, 390, 314, 364);
   fCtx.stroke();
+
+  fCtx.restore();
 
   const faceTex = new THREE.CanvasTexture(faceCanvas);
   faceTex.colorSpace = THREE.SRGBColorSpace;
-  const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.6 });
+  const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, transparent: true, roughness: 0.58 });
 
   // Articulated 2-bone legs (Hip -> Thigh -> Knee -> Shin -> White Sneaker) for IK & natural gait!
   const thighGeo = new THREE.CapsuleGeometry(0.175, 0.46, 6, 10);
@@ -1547,11 +1612,10 @@ export function buildUserAvatar() {
   head.castShadow = true;
   headGroup.add(head);
 
-  const facePlate = new THREE.Mesh(
-    new THREE.SphereGeometry(0.548, 16, 14, -Math.PI * 0.38, Math.PI * 0.76, Math.PI * 0.24, Math.PI * 0.56),
-    faceMat
-  );
-  facePlate.rotation.y = -Math.PI / 2;
+  // Guaranteed front-facing (-Z) feathered face plate so Deepesh's face is ALWAYS crisp & dead-center!
+  const facePlate = new THREE.Mesh(new THREE.CircleGeometry(0.515, 28), faceMat);
+  facePlate.position.set(0, -0.02, -0.49);
+  facePlate.rotation.y = Math.PI;
   headGroup.add(facePlate);
 
   for (const ex of [-0.53, 0.53]) {
