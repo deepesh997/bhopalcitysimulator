@@ -103,6 +103,15 @@ const camBtn = $("cam-btn");
 const modeBtn = $("mode-btn");
 const hornBtn = $("horn-btn");
 const touchControls = $("touch-controls");
+const steerWheelWrap = $("steer-wheel-wrap");
+const steerWheelSvg = $("steer-wheel");
+const WHEEL_VEHICLES = new Set(["hatchback", "suv", "ferrari", "bike", "scooter"]);
+const MAX_WHEEL_DEG = 110;
+let wheelActiveDrag = false;
+let wheelPointerId = null;
+let wheelLastAngle = 0;
+let wheelAngleDeg = 0; // Negative = left/CCW, positive = right/CW
+let wheelSteer = 0;    // Analog [-1..1]: +1 = left, -1 = right
 const speedPill = $("speed-pill");
 const speedVal = $("speed-val");
 const speedUnit = $("speed-unit");
@@ -246,6 +255,7 @@ function switchVehicle(id) {
   garageModal.classList.add("hidden");
   applyEnvironment();
   renderGarage();
+  syncTouchVisibility();
   showToast("success", `Switched to ${spec.nameEn} (${spec.plate})`, `${spec.nameHi} तैयार है!`);
 }
 
@@ -1013,6 +1023,55 @@ function syncTouchVisibility() {
     window.innerWidth <= 920 ||
     window.innerHeight <= 520;
   touchControls.classList.toggle("hidden", !isMobile);
+  const useWheel = playerMode === "driving" && WHEEL_VEHICLES.has(currentVehicleId);
+  touchControls.classList.toggle("wheel-active", useWheel);
+  if (!useWheel) {
+    wheelActiveDrag = false;
+    wheelPointerId = null;
+    wheelAngleDeg = 0;
+    wheelSteer = 0;
+    if (steerWheelSvg) steerWheelSvg.style.transform = "rotate(0deg)";
+  }
+}
+
+function getWheelPointerAngle(e) {
+  const rect = steerWheelWrap.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  return (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI;
+}
+
+if (steerWheelWrap && steerWheelSvg) {
+  steerWheelWrap.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    wheelActiveDrag = true;
+    wheelPointerId = e.pointerId;
+    wheelLastAngle = getWheelPointerAngle(e);
+    try { steerWheelWrap.setPointerCapture(e.pointerId); } catch {}
+  });
+  steerWheelWrap.addEventListener("pointermove", (e) => {
+    if (!wheelActiveDrag || e.pointerId !== wheelPointerId) return;
+    e.preventDefault();
+    const cur = getWheelPointerAngle(e);
+    let delta = cur - wheelLastAngle;
+    while (delta > 180) delta -= 360;
+    while (delta < -180) delta += 360;
+    wheelLastAngle = cur;
+    wheelAngleDeg = Math.max(-MAX_WHEEL_DEG, Math.min(MAX_WHEEL_DEG, wheelAngleDeg + delta));
+    wheelSteer = -wheelAngleDeg / MAX_WHEEL_DEG; // CCW (left) => +1, CW (right) => -1
+    steerWheelSvg.style.transform = `rotate(${wheelAngleDeg.toFixed(1)}deg)`;
+  });
+  const endWheel = (e) => {
+    if (e.pointerId !== undefined && e.pointerId !== wheelPointerId) return;
+    wheelActiveDrag = false;
+    wheelPointerId = null;
+  };
+  steerWheelWrap.addEventListener("pointerup", endWheel);
+  steerWheelWrap.addEventListener("pointercancel", endWheel);
+  window.addEventListener("blur", () => {
+    wheelActiveDrag = false;
+    wheelPointerId = null;
+  });
 }
 window.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
@@ -1278,7 +1337,16 @@ function animate(now) {
   const brake = started && (keys.has("KeyS") || keys.has("ArrowDown") || touch.brake);
   const left = started && (keys.has("KeyA") || keys.has("ArrowLeft") || touch.left);
   const right = started && (keys.has("KeyD") || keys.has("ArrowRight") || touch.right);
-  const steerDir = (left ? 1 : 0) - (right ? 1 : 0);
+  // Smoothly auto-return circular steering wheel to center when released
+  if (!wheelActiveDrag && Math.abs(wheelAngleDeg) > 0.2) {
+    wheelAngleDeg *= Math.pow(0.002, dt);
+    if (Math.abs(wheelAngleDeg) < 0.35) wheelAngleDeg = 0;
+    wheelSteer = -wheelAngleDeg / MAX_WHEEL_DEG;
+    if (steerWheelSvg) steerWheelSvg.style.transform = `rotate(${wheelAngleDeg.toFixed(1)}deg)`;
+  }
+
+  const keySteer = (left ? 1 : 0) - (right ? 1 : 0);
+  const steerDir = Math.abs(wheelSteer) > 0.02 ? wheelSteer : keySteer;
 
   if (playerMode === "driving") {
     const grip = 1 - wet * 0.28;

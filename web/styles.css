@@ -555,6 +555,38 @@ html, body, #app {
   display: flex;
   gap: 12px;
   pointer-events: auto;
+  align-items: center;
+}
+
+.steer-buttons {
+  display: flex;
+  gap: 12px;
+}
+
+.steer-wheel-wrap {
+  display: none;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+}
+
+.steer-wheel-wrap:active {
+  cursor: grabbing;
+}
+
+#steer-wheel {
+  display: block;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+  pointer-events: none;
 }
 
 .touch-btn {
@@ -699,6 +731,13 @@ html, body, #app {
   .touch-controls {
     bottom: max(10px, env(safe-area-inset-bottom));
     padding: 0 max(12px, env(safe-area-inset-left));
+    align-items: flex-end;
+  }
+  .touch-controls.wheel-active .steer-buttons {
+    display: none;
+  }
+  .touch-controls.wheel-active .steer-wheel-wrap {
+    display: flex;
   }
   .touch-btn { width: 54px; height: 54px; font-size: 20px; }
 

@@ -113,8 +113,27 @@
     <!-- Mobile Touch Controls -->
     <div id="touch-controls" class="touch-controls hidden">
       <div class="touch-cluster left">
-        <button data-ctrl="left" class="touch-btn" aria-label="Steer Left">◀</button>
-        <button data-ctrl="right" class="touch-btn" aria-label="Steer Right">▶</button>
+        <div class="steer-buttons">
+          <button data-ctrl="left" class="touch-btn" aria-label="Steer Left">◀</button>
+          <button data-ctrl="right" class="touch-btn" aria-label="Steer Right">▶</button>
+        </div>
+        <div id="steer-wheel-wrap" class="steer-wheel-wrap" aria-label="Steering Wheel">
+          <svg id="steer-wheel" viewBox="0 0 120 120" width="112" height="112" aria-hidden="true">
+            <circle cx="60" cy="60" r="50" fill="rgba(15,23,42,0.42)" stroke="rgba(255,255,255,0.2)" stroke-width="2" />
+            <!-- Outer rubber rim -->
+            <circle cx="60" cy="60" r="46" fill="none" stroke="#1e293b" stroke-width="13" />
+            <circle cx="60" cy="60" r="46" fill="none" stroke="rgba(248,250,252,0.32)" stroke-width="1.5" />
+            <!-- Top 12-o'clock centering stripe -->
+            <rect x="56" y="7" width="8" height="14" rx="3" fill="#f59e0b" />
+            <!-- 3 metallic spokes -->
+            <path d="M18 54 L50 56 L50 64 L18 66 Z" fill="#94a3b8" />
+            <path d="M102 54 L70 56 L70 64 L102 66 Z" fill="#94a3b8" />
+            <path d="M54 68 L66 68 L64 104 L56 104 Z" fill="#94a3b8" />
+            <!-- Center hub -->
+            <circle cx="60" cy="60" r="14" fill="#0f172a" stroke="#f59e0b" stroke-width="2.5" />
+            <circle cx="60" cy="60" r="5" fill="#f59e0b" />
+          </svg>
+        </div>
       </div>
       <div class="touch-cluster right">
         <button data-ctrl="brake" class="touch-btn brake" aria-label="Brake or Reverse">▼</button>
