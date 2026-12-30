@@ -298,6 +298,7 @@ const RIDER_MOUNTS = {
   hatchback: { x: 0.68, y: 0.55, z: 0.05,  scale: 0.72, grip: [-0.36, 1.8, -0.75] }, // Right-hand drive (India!)
   suv:       { x: 0.78, y: 0.98, z: -0.05, scale: 0.78, grip: [-0.38, 2.25, -0.9] },
   bus:       { x: 1.05, y: 1.32, z: -4.15, scale: 0.82, grip: [-0.45, 2.55, -5.05] },
+  ferrari:   { x: -0.58, y: 0.14, z: 0.15,  scale: 0.54, grip: [-0.58, 1.28, -0.68] }, // Matches Ferrari 458 LHD steering wheel
 };
 
 function attachRiderToVehicle(vehicleId, mesh) {

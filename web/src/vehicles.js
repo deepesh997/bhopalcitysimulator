@@ -4,6 +4,9 @@
 
 import * as THREE from "three";
 import { createTextTexture } from "./textures.js";
+import { loadDracoGlb } from "./assetLoader.js";
+
+const texLoader = new THREE.TextureLoader();
 
 function makeShadow(rx, rz, opacity = 0.34) {
   const m = new THREE.Mesh(
@@ -168,6 +171,28 @@ export const VEHICLE_SPECS = [
     fuelRate: 0.45,
     speedScale: 1.54,
     baseFreq: 28,
+  },
+  {
+    id: "ferrari",
+    nameEn: "Sports Car (458)",
+    nameHi: "स्पोर्ट्स कार",
+    plate: "MP 04 SP 0458",
+    badge: "Supercar • 3D GLB Clearcoat",
+    maxSpeed: 96,     // ~168 km/h display
+    reverseMax: 24,
+    accel: 68,
+    brake: 74,
+    turnRate: 2.15,
+    leanMax: 0.032,
+    bounceAmp: 0.01,
+    colRadius: 3.2,
+    camBack: 17.5,
+    camHeight: 7.8,
+    driverY: 2.15,
+    driverZ: 0.15,
+    fuelRate: 0.42,
+    speedScale: 1.75,
+    baseFreq: 56,
   },
 ];
 
@@ -392,6 +417,95 @@ export function buildVehicleMesh(id, autoFactory) {
       const w = makeWheel(0.82, 0.56, chromeMat, tireMat); w.position.set(wx, 0.82, wz); g.add(w); wheels.push(w);
     }
     addPlate(g, "MP 04 BS", "0108", "#f5c218", "#111827", 1.15, 5.74);
+  } else if (id === "ferrari") {
+    // Low-profile clearcoat supercar (loads real Draco GLB from JS-3D-Car)
+    const fallbackGroup = new THREE.Group();
+    const rossoMat = carPaint(0xcc1111, 0.85, 0.18);
+    const fbBody = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.9, 8.0), rossoMat);
+    fbBody.position.y = 0.85;
+    fbBody.castShadow = true;
+    fallbackGroup.add(fbBody);
+    const fbCabin = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.65, 3.6), glassMat);
+    fbCabin.position.set(0, 1.55, 0.35);
+    fallbackGroup.add(fbCabin);
+    fallbackGroup.add(makeShadow(2.4, 4.4, 0.36));
+    g.add(fallbackGroup);
+
+    headBeam = addHeadBeam(1.25, -4.2);
+
+    loadDracoGlb("./public/assets/vehicles/ferrari.glb").then((sourceScene) => {
+      if (!sourceScene) return;
+      // Clone hierarchy so repeated switches never mutate the cached source
+      const carRoot = sourceScene.clone(true);
+      const bodyPaint = new THREE.MeshPhysicalMaterial({
+        color: 0xcc1111,
+        metalness: 0.88,
+        roughness: 0.16,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        envMapIntensity: 1.35,
+      });
+      const rimMat = new THREE.MeshPhysicalMaterial({
+        color: 0xd4d8de,
+        metalness: 1.0,
+        roughness: 0.16,
+        clearcoat: 0.5,
+        envMapIntensity: 1.3,
+      });
+      const carGlassMat = new THREE.MeshPhysicalMaterial({
+        color: 0x101820,
+        metalness: 0.25,
+        roughness: 0.06,
+        transparent: true,
+        opacity: 0.42,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03,
+        envMapIntensity: 1.45,
+      });
+
+      const foundWheels = [];
+      carRoot.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+          const n = child.name;
+          if (n === "body") child.material = bodyPaint;
+          else if (n === "rim_fl" || n === "rim_fr" || n === "rim_rl" || n === "rim_rr" || n === "trim") child.material = rimMat;
+          else if (n === "glass") child.material = carGlassMat;
+        }
+        if (
+          child.name === "wheel_fl" ||
+          child.name === "wheel_fr" ||
+          child.name === "wheel_rl" ||
+          child.name === "wheel_rr"
+        ) {
+          foundWheels.push(child);
+        }
+      });
+
+      // Normalize Ferrari scale (~4.5m source -> ~8.2 Bhopal world units) & ground tyres flush at y=0
+      const targetScale = 1.82;
+      carRoot.scale.setScalar(targetScale);
+      const box = new THREE.Box3().setFromObject(carRoot);
+      carRoot.position.y -= box.min.y;
+
+      // Ambient-occlusion ground shadow map from JS-3D-Car
+      const aoTex = texLoader.load("./public/assets/vehicles/ferrari_ao.png");
+      const aoPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.655 * 4 * targetScale, 1.3 * 4 * targetScale).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ map: aoTex, opacity: 0.78, transparent: true, depthWrite: false })
+      );
+      aoPlane.position.y = 0.05;
+      aoPlane.renderOrder = 2;
+
+      g.remove(fallbackGroup);
+      g.add(aoPlane);
+      g.add(carRoot);
+      g.userData.wheels = foundWheels;
+
+      // Rear MP-04 plate placed just proud of the GLB rear bumper recess
+      addPlate(g, "MP 04 SP", "0458", "#f8fafc", "#111827", 1.12, 4.26);
+    });
   }
 
   g.userData.wheels = wheels;

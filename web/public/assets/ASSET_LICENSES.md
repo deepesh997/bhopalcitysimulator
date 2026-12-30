@@ -19,4 +19,6 @@ Every external 3D model, texture, HDRI, or audio file placed under `web/public/a
 
 ## Currently Loaded Assets
 
-All geometry & audio currently rendered are **100% original procedural Three.js / Web Audio assets** (zero unlicensed third-party files). Geographic reference coordinates © OpenStreetMap contributors (ODbL 1.0). Weather data powered by Open-Meteo.
+- **`vehicles/ferrari.glb` & `vehicles/ferrari_ao.png`** — Imported from `https://github.com/shliamin/JS-3D-Car` (Three.js `webgl_materials_car` Ferrari 458 Italia example model).
+- **`draco/gltf/*`** — Google Draco glTF decoder bundled from `https://github.com/shliamin/JS-3D-Car` (Apache-2.0 License).
+- All remaining geometry, textures, & audio are **100% original procedural Three.js / Web Audio assets**. Geographic reference coordinates © OpenStreetMap contributors (ODbL 1.0). Weather data powered by Open-Meteo.
