@@ -28,7 +28,7 @@ import { SpeechService } from "./speechService.js?v=motu2";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=big1";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
 import { buildKolarWorld } from "./kolarMap.js";
-import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js";
+import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=tirrii3d2";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
 import { CharacterController } from "./CharacterController.js";
 

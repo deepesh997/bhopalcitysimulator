@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { createTextTexture } from "./textures.js";
 import { loadDracoGlb } from "./assetLoader.js";
+import { buildHeroTirrii } from "./tirriiModel.js?v=tirrii3d2";
 
 const texLoader = new THREE.TextureLoader();
 
@@ -224,6 +225,7 @@ export function getVehicleSpec(id) {
 
 export function buildVehicleMesh(id, autoFactory) {
   if (id === "auto") return autoFactory();
+  if (id === "tirrii") return buildHeroTirrii();
 
   const g = new THREE.Group();
   const chromeMat = new THREE.MeshPhysicalMaterial({ color: 0xe5e7eb, metalness: 1.0, roughness: 0.12, clearcoat: 0.6, envMapIntensity: 1.25 });
