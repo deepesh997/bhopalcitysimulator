@@ -1,0 +1,1158 @@
+// Bhopal City Simulator — Complete Realism Upgrade (Web Edition).
+// Preserves all existing progress, missions, Raju + 7 residents, human walking mode,
+// solid colliders, bilingual EN/HI, and touch controls while adding:
+// - Real Bhopal IST TimeService (Asia/Kolkata, UTC+5:30) + dynamic solar angle
+// - Live Open-Meteo WeatherService (cached 12 min, honest LIVE/CACHED/FALLBACK/SIM label)
+// - 3D Rain particle system + progressive wet-road traction & reflections
+// - A* Road-Graph GPS routing + Full-Screen searchable map (M key)
+// - 5 Camera modes (Chase, Driver, Dashboard, Rear, Orbit — C key)
+// - Procedural Web Audio (engine hum, horn, rainfall ambience)
+// - Instrument cluster (Speed, Gear, Fuel gauge, Headlight & Rain indicators)
+// - Graphics Quality selector (Low / Medium / High)
+
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { CONFIG, STOPS, loadProfile, saveProfile } from "./config.js";
+import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter } from "./world.js";
+import { TimeService } from "./timeService.js";
+import { WeatherService } from "./weatherService.js";
+import { AudioService } from "./audioService.js";
+import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js";
+import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js";
+
+// --- Services ---
+const profile = loadProfile();
+const timeService = new TimeService();
+const weatherService = new WeatherService();
+const audioService = new AudioService();
+
+// --- Core State ---
+let started = false;
+let fuel = 92; // Virtual fuel percentage (refills cleanly near Boat Club)
+let customWaypoint = null;
+
+let currentVehicleId = "auto";
+let currentSpec = getVehicleSpec("auto");
+
+const vehicle = {
+  // Spawn cleanly in the Indian left-hand eastbound lane of VIP Road (clear of center line & median!)
+  x: -28,
+  z: 8.6,
+  heading: -Math.PI / 2,
+  speed: 0,
+  lean: 0,
+  pitch: 0,
+};
+
+let playerMode = "driving"; // "driving" | "walking"
+const human = { x: 4, z: 14, heading: -Math.PI / 2, walkSpeed: 10.5, runSpeed: 17.5, walkPhase: 0 };
+
+const CAMERA_MODES = ["CHASE", "DRIVER", "DASH", "REAR", "ORBIT"];
+let camModeIdx = 0;
+
+let mission = null;
+const keys = new Set();
+const touch = { left: false, right: false, gas: false, brake: false };
+let toastTimer = null;
+
+// --- DOM Refs ---
+const $ = (id) => document.getElementById(id);
+const canvas = $("game-canvas");
+const startOverlay = $("start-overlay");
+const playBtn = $("play-btn");
+const walletCard = $("wallet-card");
+const cashDisplay = $("cash-display");
+const metaDisplay = $("meta-display");
+const gpsCard = $("gps-card");
+const gpsArrow = $("gps-arrow");
+const gpsTitle = $("gps-title");
+const gpsDist = $("gps-dist");
+const minimapWrap = $("minimap-wrap");
+const minimap = $("minimap");
+const mmCtx = minimap.getContext("2d");
+const istClock = $("ist-clock");
+const weatherBadge = $("weather-badge");
+const mapBtn = $("map-btn");
+const musicBtn = $("music-btn");
+const musicVol = $("music-vol");
+const timeBtn = $("time-btn");
+const weatherBtn = $("weather-btn");
+const langBtn = $("lang-btn");
+const settingsBtn = $("settings-btn");
+const toastEl = $("toast");
+const jobBar = $("job-bar");
+const jobText = $("job-text");
+const jobBtn = $("job-btn");
+const garageBtn = $("garage-btn");
+const garageModal = $("garage-modal");
+const garageCloseBtn = $("garage-close-btn");
+const vehicleGrid = $("vehicle-grid");
+const camBtn = $("cam-btn");
+const modeBtn = $("mode-btn");
+const hornBtn = $("horn-btn");
+const touchControls = $("touch-controls");
+const speedPill = $("speed-pill");
+const speedVal = $("speed-val");
+const speedUnit = $("speed-unit");
+const gearVal = $("gear-val");
+const fuelFill = $("fuel-fill");
+const lampInd = $("lamp-ind");
+const rainInd = $("rain-ind");
+const camInd = $("cam-ind");
+const mapModal = $("map-modal");
+const mapCloseBtn = $("map-close-btn");
+const fullMap = $("full-map");
+const fmCtx = fullMap.getContext("2d");
+const mapSearch = $("map-search");
+const poiList = $("poi-list");
+const settingsModal = $("settings-modal");
+const settingsCloseBtn = $("settings-close-btn");
+const gfxSelect = $("gfx-select");
+const audioToggle = $("audio-toggle");
+const resetBtn = $("reset-btn");
+const weatherDetail = $("weather-detail");
+
+// --- UI Helpers ---
+const formatINR = (n) => "₹" + Math.floor(n).toLocaleString("en-IN");
+const fmtBi = (en, hi) => (profile.language === "en" ? en : profile.language === "hi" ? hi : `${en}<br/><span>${hi}</span>`);
+const fmtBiText = (en, hi) => (profile.language === "en" ? en : profile.language === "hi" ? hi : `${en} • ${hi}`);
+
+function showToast(kind, en, hi) {
+  toastEl.className = `toast ${kind}`;
+  toastEl.textContent = fmtBiText(en, hi);
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 3200);
+}
+
+function updateProfileUI() {
+  cashDisplay.textContent = formatINR(profile.cash);
+  metaDisplay.textContent = `Lv.${profile.level} • ${profile.completedRides} rides`;
+}
+
+function updateJobUI() {
+  if (!mission) {
+    jobText.innerHTML = fmtBi("Tap Start Fare for a passenger", "सवारी लेने के लिए क्लिक करें");
+    jobBtn.innerHTML = fmtBi("Start Fare", "सवारी लें");
+    jobBtn.classList.remove("btn-cancel");
+  } else if (mission.stage === "pickup") {
+    jobText.innerHTML = `₹${mission.fare} • ${fmtBi(mission.pickup.nameEn, mission.pickup.nameHi)}`;
+    jobBtn.innerHTML = fmtBi("Cancel", "रद्द करें");
+    jobBtn.classList.add("btn-cancel");
+  } else {
+    jobText.innerHTML = `₹${mission.fare} • ${fmtBi(mission.dropoff.nameEn, mission.dropoff.nameHi)}`;
+    jobBtn.innerHTML = fmtBi("Cancel", "रद्द करें");
+    jobBtn.classList.add("btn-cancel");
+  }
+}
+
+function updateModeUI() {
+  if (playerMode === "driving") {
+    modeBtn.innerHTML = fmtBi("Exit", "उतरें");
+    hornBtn.classList.remove("hidden");
+    speedUnit.textContent = "km/h";
+  } else {
+    modeBtn.innerHTML = fmtBi("Drive", "बैठें");
+    hornBtn.classList.add("hidden");
+    speedUnit.textContent = "";
+  }
+}
+
+// --- Three.js Setup ---
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0xd9e8f5, 0.0016);
+
+// PMREM Environment Map (threejs-lighting & threejs-materials: crisp metallic & paint reflections)
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+scene.environment = envRT.texture;
+scene.environmentIntensity = 0.55;
+
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.4, 980);
+
+// Selective Post-Processing Pipeline (threejs-postprocessing: single tone-mapping boundary via OutputPass)
+let useComposer = true;
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.22, // Subtle cinematic strength (no washed-out glare)
+  0.35, // Tight soft halo
+  0.94  // Selective threshold: only headlights, streetlamps, signals & sun glint bloom
+);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+const hemi = new THREE.HemisphereLight(0xffedd5, 0x3b4d3a, 0.95);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff4e0, 1.65);
+sun.position.set(-120, 110, -140);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.04;
+sun.shadow.camera.near = 20;
+sun.shadow.camera.far = 480;
+const sd = 175;
+sun.shadow.camera.left = -sd;
+sun.shadow.camera.right = sd;
+sun.shadow.camera.top = sd;
+sun.shadow.camera.bottom = -sd;
+scene.add(sun);
+
+const { lake, waterTex, waterMat, skyDome, sunDisc, lampBulbs, lampLights, boats, signals, colliders, clouds } = buildWorld(scene);
+let autoMesh = buildVehicleMesh("auto", buildAutoRickshaw);
+scene.add(autoMesh);
+
+function switchVehicle(id) {
+  const spec = getVehicleSpec(id);
+  currentVehicleId = spec.id;
+  currentSpec = spec;
+  scene.remove(autoMesh);
+  autoMesh = buildVehicleMesh(spec.id, buildAutoRickshaw);
+  autoMesh.position.set(vehicle.x, 0.3, vehicle.z);
+  autoMesh.rotation.y = vehicle.heading;
+  scene.add(autoMesh);
+  vehicle.speed = 0;
+  vehicle.lean = 0;
+  garageModal.classList.add("hidden");
+  applyEnvironment();
+  renderGarage();
+  showToast("success", `Switched to ${spec.nameEn} (${spec.plate})`, `${spec.nameHi} तैयार है!`);
+}
+
+function renderGarage() {
+  vehicleGrid.innerHTML = "";
+  for (const spec of VEHICLE_SPECS) {
+    const active = spec.id === currentVehicleId;
+    const btn = document.createElement("button");
+    btn.className = "poi-item";
+    if (active) btn.style.borderColor = "#f59e0b";
+    const maxKmh = Math.round(spec.maxSpeed * spec.speedScale);
+    btn.innerHTML = `<strong>${spec.nameEn} • ${spec.nameHi}</strong>${active ? " ✓ Active" : ""}<small>${spec.badge} • Max ~${maxKmh} km/h • ${spec.plate}</small>`;
+    btn.addEventListener("click", () => switchVehicle(spec.id));
+    vehicleGrid.appendChild(btn);
+  }
+}
+renderGarage();
+
+// Collect asphalt road meshes for progressive rain darkening / wet sheen
+const roadMeshes = [];
+scene.traverse((obj) => {
+  if (obj.isMesh && obj.position.y > 0.1 && obj.position.y < 0.22 && obj.geometry?.parameters?.height === 0.3) {
+    roadMeshes.push(obj);
+  }
+});
+
+// --- 3D Rain Particle System ---
+const RAIN_COUNT = 850;
+const rainGeo = new THREE.BufferGeometry();
+const rainPos = new Float32Array(RAIN_COUNT * 3);
+for (let i = 0; i < RAIN_COUNT; i++) {
+  rainPos[i * 3] = (Math.random() - 0.5) * 140;
+  rainPos[i * 3 + 1] = Math.random() * 55;
+  rainPos[i * 3 + 2] = (Math.random() - 0.5) * 140;
+}
+rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPos, 3));
+const rainMat = new THREE.PointsMaterial({ color: 0xdbeafe, size: 0.42, transparent: true, opacity: 0.55 });
+const rainSystem = new THREE.Points(rainGeo, rainMat);
+rainSystem.visible = false;
+scene.add(rainSystem);
+
+// --- Player Human Avatar ("You • आप") ---
+const playerMesh = buildPlayerCharacter("You", "आप", 0xf59e0b, 0x1e293b, "#1e293b");
+playerMesh.visible = false;
+scene.add(playerMesh);
+
+// --- Free-Roaming Bhopal Residents (kept strictly on sidewalks, promenade & pier!) ---
+const WALK_WAYPOINTS = [
+  { x: -34, z: 2.8 }, { x: -14, z: 2.8 }, { x: 18, z: 2.8 }, { x: 52, z: 2.8 },
+  { x: 96, z: 2.8 },  { x: -72, z: 2.8 }, { x: -104, z: 2.8 },
+  { x: 68, z: 42 },   { x: -68, z: 44 },  { x: -14, z: -16 },
+];
+const PLAYER_ROSTER = [
+  { nameEn: "Raju",   nameHi: "राजू",   shirt: 0x06b6d4, pants: 0x1e3a8a, badge: "#0e7490", dot: "#22d3ee", x: -14, z: 2.8,  speed: 5.2, greet: ["Raju: Arre bhai, Boat Club ka nazara dekho!", "राजू: अरे भाई, बोट क्लब का नज़ारा देखो!"] },
+  { nameEn: "Priya",  nameHi: "प्रिया",  shirt: 0xec4899, pants: 0x1f2937, badge: "#be185d", dot: "#f472b6", x: 18,  z: 2.8,  speed: 5.0, greet: ["Priya: Upper Lake breeze is lovely!", "प्रिया: बड़े तालाब की हवा बहुत प्यारी है!"] },
+  { nameEn: "Amit",   nameHi: "अमित",   shirt: 0xf59e0b, pants: 0x334155, badge: "#b45309", dot: "#fbbf24", x: 72,  z: 42,   speed: 5.5, greet: ["Amit: Poha Jalebi ready hai, aao!", "अमित: पोहा जलेबी तैयार है, आओ!"] },
+  { nameEn: "Neha",   nameHi: "नेहा",   shirt: 0xa855f7, pants: 0x1e293b, badge: "#7e22ce", dot: "#c084fc", x: -72, z: 2.8,  speed: 4.8, greet: ["Neha: Lake View Cafe chalte hain!", "नेहा: लेक व्यू कैफे चलते हैं!"] },
+  { nameEn: "Vikram", nameHi: "विक्रम", shirt: 0x10b981, pants: 0x0f172a, badge: "#047857", dot: "#34d399", x: 98,  z: 2.8,  speed: 5.6, greet: ["Vikram: Bhaiya, New Market chaloge?", "विक्रम: भैया, न्यू मार्केट चलोगे?"] },
+  { nameEn: "Aarav",  nameHi: "आरव",    shirt: 0x3b82f6, pants: 0x1e293b, badge: "#1d4ed8", dot: "#60a5fa", x: -42, z: 2.8,  speed: 5.2, greet: ["Aarav: Welcome to VIP Road!", "आरव: वीआईपी रोड में स्वागत है!"] },
+  { nameEn: "Meera",  nameHi: "मीरा",   shirt: 0xf97316, pants: 0x374151, badge: "#c2410c", dot: "#fb923c", x: -16, z: -12,  speed: 4.6, greet: ["Meera: Boating karne chalein?", "मीरा: बोटिंग करने चलें?"] },
+  { nameEn: "Kabir",  nameHi: "कबीर",   shirt: 0xef4444, pants: 0x111827, badge: "#b91c1c", dot: "#f87171", x: -98, z: 2.8,  speed: 5.4, greet: ["Kabir: Bhopal vibes are unbeatable!", "कबीर: भोपाल की बात ही अलग है!"] },
+];
+const cityPlayers = PLAYER_ROSTER.map((p, idx) => {
+  const mesh = buildPlayerCharacter(p.nameEn, p.nameHi, p.shirt, p.pants, p.badge);
+  scene.add(mesh);
+  const wp = WALK_WAYPOINTS[(idx * 2 + 1) % WALK_WAYPOINTS.length];
+  return { ...p, mesh, heading: Math.PI / 2, targetX: wp.x, targetZ: wp.z, pauseTimer: idx * 0.4, walkPhase: idx * 1.1 };
+});
+
+let lastGreetMs = 0;
+function updateCityPlayers(now, dt) {
+  for (const p of cityPlayers) {
+    if (p.pauseTimer > 0) {
+      p.pauseTimer -= dt;
+      p.mesh.userData.legL.rotation.x *= 0.85;
+      p.mesh.userData.legR.rotation.x *= 0.85;
+      p.mesh.userData.armL.rotation.x *= 0.85;
+      p.mesh.userData.armR.rotation.x *= 0.85;
+    } else {
+      const dx = p.targetX - p.x;
+      const dz = p.targetZ - p.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 2.0) {
+        p.pauseTimer = 1.4 + Math.random() * 2.8;
+        const next = WALK_WAYPOINTS[Math.floor(Math.random() * WALK_WAYPOINTS.length)];
+        p.targetX = next.x + (Math.random() - 0.5) * 6;
+        p.targetZ = next.z + (Math.random() - 0.5) * 4;
+      } else {
+        const step = p.speed * dt;
+        p.x += (dx / dist) * step;
+        p.z += (dz / dist) * step;
+        p.heading = Math.atan2(-dx, -dz);
+        p.walkPhase += dt * (p.speed * 1.35);
+        const swing = Math.sin(p.walkPhase) * 0.48;
+        p.mesh.userData.legL.rotation.x = swing;
+        p.mesh.userData.legR.rotation.x = -swing;
+        p.mesh.userData.armL.rotation.x = -swing * 0.7;
+        p.mesh.userData.armR.rotation.x = swing * 0.7;
+      }
+    }
+    p.mesh.position.set(p.x, 0.3, p.z);
+    p.mesh.rotation.y = p.heading;
+
+    const px = playerMode === "driving" ? vehicle.x : human.x;
+    const pz = playerMode === "driving" ? vehicle.z : human.z;
+    if (started && now - lastGreetMs > 12000 && Math.hypot(px - p.x, pz - p.z) < 20) {
+      lastGreetMs = now;
+      showToast("info", p.greet[0], p.greet[1]);
+    }
+  }
+}
+
+// --- NPC Traffic (left-hand lanes, signal-obeying, weather-slowed) ---
+const LOOP_WP = [{ x: -135, z: 18 }, { x: 135, z: 18 }, { x: 135, z: 116 }, { x: -135, z: 116 }];
+const npcVehicles = [
+  { mesh: buildNpcVehicle("car"),  wp: 0, t: 0.15, speed: 17 },
+  { mesh: buildNpcVehicle("auto"), wp: 1, t: 0.35, speed: 13 },
+  { mesh: buildNpcVehicle("bus"),  wp: 2, t: 0.25, speed: 11 },
+  { mesh: buildNpcVehicle("car"),  wp: 3, t: 0.55, speed: 16 },
+  { mesh: buildNpcVehicle("auto"), wp: 0, t: 0.72, speed: 12 },
+];
+for (const n of npcVehicles) scene.add(n.mesh);
+
+function getSignalPhase(elapsedSec, offset = 0) {
+  const c = (elapsedSec + offset) % 32;
+  return c < 18 ? "green" : c < 21 ? "amber" : "red";
+}
+
+function updateSignalsAndTraffic(elapsedSec, dt, weatherMult) {
+  const phaseByStop = {};
+  signals.forEach((sig, i) => {
+    const phase = getSignalPhase(elapsedSec, i * 10);
+    phaseByStop[sig.id] = phase;
+    sig.red.color.setHex(phase === "red" ? 0xef4444 : 0x451212);
+    sig.amber.color.setHex(phase === "amber" ? 0xf59e0b : 0x453512);
+    sig.green.color.setHex(phase === "green" ? 0x10b981 : 0x123828);
+  });
+
+  for (const n of npcVehicles) {
+    const a = LOOP_WP[n.wp];
+    const b = LOOP_WP[(n.wp + 1) % LOOP_WP.length];
+    const segLen = Math.hypot(b.x - a.x, b.z - a.z);
+    const nx = a.x + (b.x - a.x) * n.t;
+    const nz = a.z + (b.z - a.z) * n.t;
+    let blocked = false;
+    for (const sig of signals) {
+      if (phaseByStop[sig.id] === "red" && Math.hypot(nx - sig.x, nz - sig.z) < 22) {
+        blocked = true;
+        break;
+      }
+    }
+    if (!blocked && Math.hypot(nx - vehicle.x, nz - vehicle.z) < 10) blocked = true;
+    if (!blocked) {
+      n.t += (n.speed * weatherMult * dt) / segLen;
+      if (n.t >= 1) { n.t -= 1; n.wp = (n.wp + 1) % LOOP_WP.length; }
+    }
+    const px = a.x + (b.x - a.x) * n.t;
+    const pz = a.z + (b.z - a.z) * n.t;
+    n.mesh.position.set(px, 0.3, pz);
+    n.mesh.rotation.y = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+  }
+}
+
+// --- Solid Collision Resolver ---
+function resolveCollisions(x, z, radius, includeParkedAuto = false, includeNpcVehicles = true) {
+  let rx = x, rz = z, hit = false;
+  for (const box of colliders) {
+    const cx = Math.max(box.minX, Math.min(rx, box.maxX));
+    const cz = Math.max(box.minZ, Math.min(rz, box.maxZ));
+    const dx = rx - cx, dz = rz - cz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < radius * radius) {
+      hit = true;
+      const dist = Math.sqrt(d2);
+      if (dist > 0.0001) {
+        const push = radius - dist;
+        rx += (dx / dist) * push;
+        rz += (dz / dist) * push;
+      } else {
+        const dl = Math.abs(rx - box.minX), dr = Math.abs(box.maxX - rx);
+        const dt = Math.abs(rz - box.minZ), db = Math.abs(box.maxZ - rz);
+        const m = Math.min(dl, dr, dt, db);
+        if (m === dl) rx = box.minX - radius;
+        else if (m === dr) rx = box.maxX + radius;
+        else if (m === dt) rz = box.minZ - radius;
+        else rz = box.maxZ + radius;
+      }
+    }
+  }
+  if (includeParkedAuto) {
+    const dx = rx - vehicle.x, dz = rz - vehicle.z;
+    const dist = Math.hypot(dx, dz), minD = radius + 2.5;
+    if (dist < minD && dist > 0.0001) { hit = true; rx += (dx / dist) * (minD - dist); rz += (dz / dist) * (minD - dist); }
+  }
+  if (includeNpcVehicles) {
+    for (const n of npcVehicles) {
+      const dx = rx - n.mesh.position.x, dz = rz - n.mesh.position.z;
+      const dist = Math.hypot(dx, dz), minD = radius + 2.8;
+      if (dist < minD && dist > 0.0001) { hit = true; rx += (dx / dist) * (minD - dist); rz += (dz / dist) * (minD - dist); }
+    }
+  }
+  return { x: rx, z: rz, hit };
+}
+
+// --- Objective Beacon & Passenger NPC ---
+const beaconGroup = new THREE.Group();
+const ringMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+const ring = new THREE.Mesh(new THREE.RingGeometry(6.5, 8.8, 32), ringMat);
+ring.rotation.x = -Math.PI / 2;
+ring.position.y = 0.55;
+beaconGroup.add(ring);
+const beamMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.22 });
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 28, 16, 1, true), beamMat);
+beam.position.y = 14;
+beaconGroup.add(beam);
+const passengerNpc = buildPassengerNpc();
+passengerNpc.position.set(3.5, 0.3, 0);
+beaconGroup.add(passengerNpc);
+beaconGroup.visible = false;
+scene.add(beaconGroup);
+
+function updateBeaconVisual() {
+  const target = mission ? (mission.stage === "pickup" ? mission.pickup : mission.dropoff) : customWaypoint;
+  if (!target) { beaconGroup.visible = false; return; }
+  const col = mission ? (mission.stage === "pickup" ? 0xf59e0b : 0x10b981) : 0x38bdf8;
+  ringMat.color.setHex(col);
+  beamMat.color.setHex(col);
+  passengerNpc.visible = !!(mission && mission.stage === "pickup");
+  beaconGroup.position.set(target.x, 0, target.z);
+  beaconGroup.visible = true;
+}
+
+// --- Missions ---
+const HINDI_PASSENGER_LINES = [
+  ["Bhaiya, thoda aaram se chalana!", "भैया, थोड़ा आराम से चलाना!"],
+  ["Yahin rok dijiye — dhanyavaad!", "यहीं रोक दीजिए — धन्यवाद!"],
+  ["MP Nagar se aage jaana hai.", "एमपी नगर से आगे जाना है।"],
+];
+
+function startMission() {
+  const pickupIdx = Math.floor(Math.random() * STOPS.length);
+  let dropoffIdx = Math.floor(Math.random() * (STOPS.length - 1));
+  if (dropoffIdx >= pickupIdx) dropoffIdx += 1;
+  const pickup = STOPS[pickupIdx];
+  const dropoff = STOPS[dropoffIdx];
+  const route = computeRoute(pickup.x, pickup.z, dropoff.x, dropoff.z);
+  const fare = Math.min(CONFIG.maxFare, Math.max(CONFIG.minFare, Math.round(CONFIG.baseFare + route.totalDistM * 0.22)));
+  mission = { stage: "pickup", pickup, dropoff, fare };
+  updateBeaconVisual();
+  updateJobUI();
+  showToast("info", `New Fare: ₹${fare} — Pick up at ${pickup.nameEn}`, `नई सवारी: ₹${fare} — ${pickup.nameHi}`);
+}
+
+function cancelMission() {
+  if (!mission) return;
+  mission = null;
+  updateBeaconVisual();
+  updateJobUI();
+  showToast("info", "Fare cancelled", "सवारी रद्द कर दी गई");
+}
+
+function resetVehicle() {
+  vehicle.x = -28; vehicle.z = 8.6; vehicle.heading = -Math.PI / 2; vehicle.speed = 0;
+  human.x = -28; human.z = 4.2; human.heading = -Math.PI / 2;
+  fuel = 100;
+  showToast("info", "Returned to VIP Road (left lane) • Fuel refilled", "वीआईपी रोड (बाईं लेन) पर वापस • ईंधन भरा");
+}
+
+function checkMissionProgress() {
+  if (!mission) return;
+  const ax = playerMode === "driving" ? vehicle.x : human.x;
+  const az = playerMode === "driving" ? vehicle.z : human.z;
+  const target = mission.stage === "pickup" ? mission.pickup : mission.dropoff;
+  if (Math.hypot(ax - target.x, az - target.z) > CONFIG.checkpointRadius) return;
+
+  if (mission.stage === "pickup") {
+    mission.stage = "dropoff";
+    updateBeaconVisual();
+    updateJobUI();
+    const line = HINDI_PASSENGER_LINES[0];
+    showToast("success", `Passenger onboard! ${line[0]} → ${mission.dropoff.nameEn}`, `${line[1]} → ${mission.dropoff.nameHi}`);
+  } else {
+    const fare = mission.fare;
+    const xpGain = 35 + Math.floor(fare / 10);
+    profile.cash += fare;
+    profile.totalEarned += fare;
+    profile.completedRides += 1;
+    profile.xp += xpGain;
+    const newLevel = 1 + Math.floor(profile.xp / CONFIG.xpPerLevel);
+    const leveledUp = newLevel > profile.level;
+    profile.level = newLevel;
+    saveProfile(profile);
+    mission = null;
+    updateBeaconVisual();
+    updateProfileUI();
+    updateJobUI();
+    const msg = leveledUp
+      ? [`Fare +₹${fare} • ★★★★★ • Level Up to Lv.${profile.level}!`, `₹${fare} मिले • अब लेवल ${profile.level}!`]
+      : [`Fare +₹${fare} • ★★★★★ (+${xpGain} XP) — Dhanyavaad!`, `सवारी पूरी! ₹${fare} मिले (+${xpGain} XP) — धन्यवाद!`];
+    showToast("success", msg[0], msg[1]);
+  }
+}
+
+// --- Mode, Camera, Map & Environment Sync ---
+function togglePlayerMode() {
+  if (playerMode === "driving") {
+    playerMode = "walking";
+    human.x = vehicle.x + Math.cos(vehicle.heading) * 4.2;
+    human.z = vehicle.z - Math.sin(vehicle.heading) * 4.2;
+    human.heading = vehicle.heading;
+    vehicle.speed = 0;
+    playerMesh.position.set(human.x, 0.3, human.z);
+    playerMesh.visible = true;
+    showToast("info", "On foot! WASD to walk (Shift to run) • F to board", "पैदल मोड! F दबाकर ऑटो में बैठें");
+  } else {
+    if (Math.hypot(human.x - vehicle.x, human.z - vehicle.z) > 16) {
+      human.x = vehicle.x + 3.5; human.z = vehicle.z;
+    }
+    playerMode = "driving";
+    playerMesh.visible = false;
+    showToast("info", "Boarded Auto-Rickshaw!", "आप ऑटो-रिक्शा में बैठ गए!");
+  }
+  updateModeUI();
+}
+
+function cycleCamera() {
+  camModeIdx = (camModeIdx + 1) % CAMERA_MODES.length;
+  const label = CAMERA_MODES[camModeIdx];
+  camBtn.innerHTML = `Cam<br/><span>${label}</span>`;
+  camInd.textContent = label;
+}
+
+function applyEnvironment() {
+  const t = timeService.getCurrentState();
+  const w = weatherService.getEffectiveState();
+
+  skyDome.material.uniforms.topColor.value.setHex(t.topColor);
+  skyDome.material.uniforms.midColor.value.setHex(t.midColor);
+  skyDome.material.uniforms.horizonColor.value.setHex(t.horizonColor);
+  scene.fog.color.setHex(t.fogColor);
+  scene.fog.density = Math.max(t.isNight ? 0.0024 : 0.0014, w.fogDensity);
+
+  sun.position.set(t.sunPos[0], t.sunPos[1], t.sunPos[2]);
+  sun.color.setHex(t.sunColor);
+  sun.intensity = t.sunIntensity * (w.rainIntensity > 0.3 ? 0.55 : 1.0);
+  hemi.intensity = t.hemiIntensity;
+  sunDisc.position.set(t.sunPos[0] * 1.35, t.sunPos[1] * 1.15, t.sunPos[2] * 1.35);
+  sunDisc.visible = !t.isNight && w.cloudCover < 85;
+
+  for (const bm of lampBulbs) bm.emissiveIntensity = t.lampIntensity;
+  if (lampLights) {
+    const ptInt = t.lampsOn ? (t.isNight ? 38 : 16) : 0;
+    for (const pt of lampLights) pt.intensity = ptInt;
+  }
+  if (autoMesh.userData.headBeam) autoMesh.userData.headBeam.intensity = t.headlightIntensity;
+
+  // Progressive wet road darkening & specular reflection + custom water shader sync
+  const wet = w.wetness || 0;
+  for (const rm of roadMeshes) {
+    rm.material.roughness = 0.94 - wet * 0.62;
+    rm.material.metalness = 0.04 + wet * 0.48;
+  }
+  if (waterMat) {
+    waterMat.uniforms.uRain.value = w.rainIntensity;
+    waterMat.uniforms.uSunDir.value.set(t.sunPos[0], t.sunPos[1], t.sunPos[2]).normalize();
+    waterMat.uniforms.uSunColor.value.setHex(t.sunColor);
+    waterMat.uniforms.uSkyColor.value.setHex(t.horizonColor);
+    waterMat.uniforms.uFogColor.value.setHex(t.fogColor);
+    waterMat.uniforms.uFogDensity.value = scene.fog.density;
+  }
+  scene.environmentIntensity = t.isNight ? 0.25 : 0.55;
+
+  istClock.textContent = `${t.istLabel} IST`;
+  weatherBadge.textContent = `${w.icon} ${w.tempC}°C ${w.source}`;
+  const ageSuffix = w.ageLabel ? ` (${w.ageLabel})` : "";
+  weatherDetail.textContent = `Source: ${w.source}${ageSuffix} • ${w.label} • Humidity ${w.humidity}% • Wind ${w.windSpeedKmh} km/h`;
+  timeBtn.textContent = t.mode.toUpperCase();
+  lampInd.className = t.lampsOn ? "ind-on" : "ind-off";
+  rainInd.className = w.rainIntensity > 0.1 ? "ind-on" : "ind-off";
+}
+
+// Fetch live Bhopal weather immediately & every 12 minutes
+weatherService.fetchLive(false).then(applyEnvironment);
+setInterval(() => weatherService.fetchLive(true).then(applyEnvironment), 12 * 60 * 1000);
+
+// --- Map Drawing (shared roadGraph + A* route) ---
+function drawRoadMap(ctx, w, h, target, routePoints, showLabels = false) {
+  ctx.clearRect(0, 0, w, h);
+
+  // Dark navy Bhopal base map (matches ref image 1)
+  ctx.fillStyle = "#182436";
+  ctx.fillRect(0, 0, w, h);
+
+  // Upper Lake (Bhojtal — deep teal water)
+  ctx.fillStyle = "#0e5a6d";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(w * 0.72, 0);
+  ctx.quadraticCurveTo(w * 0.62, h * 0.25, w * 0.42, h * 0.28);
+  ctx.quadraticCurveTo(w * 0.16, h * 0.34, 0, h * 0.24);
+  ctx.closePath();
+  ctx.fill();
+
+  // Lower Lake (Chhota Talab — eastern water pocket)
+  if (showLabels) {
+    ctx.fillStyle = "#0e5a6d";
+    ctx.beginPath();
+    ctx.ellipse(w * 0.87, h * 0.45, w * 0.1, h * 0.12, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Van Vihar National Park lush green peninsula
+  ctx.fillStyle = "#1f4d2e";
+  ctx.beginPath();
+  ctx.roundRect(0, h * 0.24, w * 0.26, h * 0.36, 18);
+  ctx.fill();
+
+  // Subtle city street grid blocks
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+  ctx.lineWidth = 1;
+  for (let gx = 20; gx < w; gx += 22) {
+    ctx.beginPath(); ctx.moveTo(gx, h * 0.26); ctx.lineTo(gx, h); ctx.stroke();
+  }
+  for (let gy = Math.round(h * 0.28); gy < h; gy += 22) {
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+  }
+
+  const toX = (wx) => ((wx + 170) / 340) * w;
+  const toY = (wz) => h * 0.2 + ((wz + 10) / 160) * (h * 0.72);
+
+  // Drivable road network
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = showLabels ? 8 : 5;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const [a, b] of ROAD_EDGES) {
+    const na = ROAD_NODES[a], nb = ROAD_NODES[b];
+    ctx.beginPath();
+    ctx.moveTo(toX(na.x), toY(na.z));
+    ctx.lineTo(toX(nb.x), toY(nb.z));
+    ctx.stroke();
+  }
+
+  // Glowing cyan A* GPS navigation route (matches ref image 1 & 2)
+  if (routePoints && routePoints.length > 1) {
+    ctx.save();
+    ctx.shadowColor = "#22d3ee";
+    ctx.shadowBlur = showLabels ? 12 : 6;
+    ctx.strokeStyle = "#22d3ee";
+    ctx.lineWidth = showLabels ? 6 : 3.5;
+    ctx.beginPath();
+    ctx.moveTo(toX(routePoints[0].x), toY(routePoints[0].z));
+    for (let i = 1; i < routePoints.length; i++) ctx.lineTo(toX(routePoints[i].x), toY(routePoints[i].z));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (showLabels) {
+    ctx.fillStyle = "rgba(224, 242, 254, 0.85)";
+    ctx.font = "italic bold 16px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Upper Lake", w * 0.34, h * 0.14);
+    ctx.font = "italic bold 12px system-ui, sans-serif";
+    ctx.fillText("Lower Lake", w * 0.87, h * 0.45);
+    ctx.fillStyle = "#86efac";
+    ctx.fillText("Van Vihar", w * 0.13, h * 0.46);
+
+    // Floating dark pill badges (VIP Road, Boat Club, New Market, MP Nagar)
+    const pill = (txt, px, py) => {
+      ctx.font = "bold 11px system-ui, sans-serif";
+      const tw = ctx.measureText(txt).width + 14;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.5)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(px - tw / 2, py - 10, tw, 20, 6);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillText(txt, px, py + 4);
+    };
+    pill("VIP Road", toX(0), toY(14) - 18);
+    pill("Boat Club", toX(-14), toY(14) + 22);
+    pill("New Market", w * 0.78, h * 0.27);
+    pill("MP Nagar", w * 0.82, h * 0.74);
+
+    // North compass badge (top-right)
+    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+    ctx.beginPath();
+    ctx.arc(w - 28, 28, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.fillText("N", w - 28, 24);
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath();
+    ctx.moveTo(w - 28, 28); ctx.lineTo(w - 33, 38); ctx.lineTo(w - 23, 38);
+    ctx.closePath(); ctx.fill();
+  } else {
+    // Crisp N indicator on minimap (matches ref image 2)
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 9px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("N", w / 2, 11);
+  }
+
+  // NPC vehicles
+  ctx.fillStyle = "#f97316";
+  for (const n of npcVehicles) ctx.fillRect(toX(n.mesh.position.x) - 2, toY(n.mesh.position.z) - 2, 4, 4);
+
+  // Free-roaming Bhopal players
+  for (const p of cityPlayers) {
+    ctx.fillStyle = p.dot;
+    ctx.beginPath();
+    ctx.arc(toX(p.x), toY(p.z), showLabels ? 4.5 : 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (target) {
+    ctx.fillStyle = mission?.stage === "dropoff" ? "#10b981" : mission ? "#f59e0b" : "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(toX(target.x), toY(target.z), showLabels ? 8 : 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (playerMode === "walking") {
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(toX(vehicle.x) - 3.5, toY(vehicle.z) - 3.5, 7, 7);
+  }
+
+  const px = playerMode === "driving" ? vehicle.x : human.x;
+  const pz = playerMode === "driving" ? vehicle.z : human.z;
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(toX(px), toY(pz), showLabels ? 6 : 4, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function renderPoiList(filter = "") {
+  const q = filter.trim().toLowerCase();
+  poiList.innerHTML = "";
+  MAP_POIS.filter((p) => !q || p.nameEn.toLowerCase().includes(q) || p.nameHi.includes(q)).forEach((poi) => {
+    const btn = document.createElement("button");
+    btn.className = "poi-item";
+    btn.innerHTML = `${poi.nameEn}<small>${poi.nameHi}</small>`;
+    btn.addEventListener("click", () => {
+      customWaypoint = { x: poi.x, z: poi.z, nameEn: poi.nameEn, nameHi: poi.nameHi };
+      updateBeaconVisual();
+      mapModal.classList.add("hidden");
+      showToast("info", `Waypoint set: ${poi.nameEn}`, `रास्ता सेट: ${poi.nameHi}`);
+    });
+    poiList.appendChild(btn);
+  });
+}
+renderPoiList();
+
+function updateGps() {
+  const px = playerMode === "driving" ? vehicle.x : human.x;
+  const pz = playerMode === "driving" ? vehicle.z : human.z;
+  const ph = playerMode === "driving" ? vehicle.heading : human.heading;
+  const target = mission ? (mission.stage === "pickup" ? mission.pickup : mission.dropoff) : customWaypoint || STOPS[0];
+  const hasActiveTarget = Boolean(mission || customWaypoint);
+
+  const route = computeRoute(px, pz, target.x, target.z);
+  const dx = target.x - px;
+  const dz = target.z - pz;
+  const directDistM = Math.round(Math.hypot(dx, dz) * 2);
+
+  const fx = -Math.sin(ph), fz = -Math.cos(ph);
+  const rx = Math.cos(ph), rz = -Math.sin(ph);
+  const len = Math.hypot(dx, dz) || 1;
+  const dotF = (fx * dx + fz * dz) / len;
+  const dotR = (rx * dx + rz * dz) / len;
+  const deg = (Math.atan2(dotR, dotF) * 180) / Math.PI;
+  gpsArrow.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+
+  if (!hasActiveTarget) {
+    gpsTitle.textContent = "VIP Road • Boat Club";
+    gpsDist.textContent = "Set a destination or Start Fare";
+    gpsArrow.style.color = "#38bdf8";
+  } else if (directDistM <= 26) {
+    gpsTitle.textContent = `Arrived • ${target.nameEn}`;
+    gpsDist.textContent = "You have arrived • आप पहुंच गए";
+    gpsArrow.style.color = "#10b981";
+  } else {
+    const turnHint = Math.abs(deg) > 125
+      ? "↩ Make a U-turn"
+      : deg > 40
+        ? "↱ Turn right"
+        : deg < -40
+          ? "↰ Turn left"
+          : route.instruction;
+    const distM = Math.max(directDistM, route.totalDistM);
+    const eta = Math.max(1, Math.round(distM / 14));
+    gpsTitle.textContent = mission
+      ? `${mission.stage === "pickup" ? "PICKUP" : "DROP-OFF"} • ${target.nameEn}`
+      : `GPS • ${target.nameEn}`;
+    gpsDist.textContent = `${distM} m • ${turnHint} • ~${eta}s`;
+    gpsArrow.style.color = mission?.stage === "dropoff" ? "#10b981" : mission ? "#f59e0b" : "#38bdf8";
+  }
+
+  drawRoadMap(mmCtx, minimap.width, minimap.height, mission || customWaypoint ? target : null, route.points, false);
+  if (!mapModal.classList.contains("hidden")) {
+    drawRoadMap(fmCtx, fullMap.width, fullMap.height, mission || customWaypoint ? target : null, route.points, true);
+  }
+}
+
+function syncTouchVisibility() {
+  if (!started) return;
+  const isMobile =
+    (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
+    window.innerWidth <= 820;
+  touchControls.classList.toggle("hidden", !isMobile);
+}
+window.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  keys.add(e.code);
+  if (!started) return;
+  if (e.code === "KeyH" && playerMode === "driving") audioService.playHorn();
+  if (e.code === "KeyF" || e.code === "KeyE") togglePlayerMode();
+  if (e.code === "KeyC") cycleCamera();
+  if (e.code === "KeyV") { garageModal.classList.toggle("hidden"); mapModal.classList.add("hidden"); settingsModal.classList.add("hidden"); }
+  if (e.code === "KeyM") { mapModal.classList.toggle("hidden"); garageModal.classList.add("hidden"); settingsModal.classList.add("hidden"); }
+  if (e.code === "Escape") { mapModal.classList.add("hidden"); garageModal.classList.add("hidden"); settingsModal.classList.add("hidden"); }
+  if (e.code === "KeyR") resetVehicle();
+});
+window.addEventListener("keyup", (e) => keys.delete(e.code));
+
+document.querySelectorAll(".touch-btn").forEach((btn) => {
+  const k = btn.dataset.ctrl;
+  const on = (e) => { e.preventDefault(); touch[k] = true; };
+  const off = (e) => { e.preventDefault(); touch[k] = false; };
+  btn.addEventListener("pointerdown", on);
+  btn.addEventListener("pointerup", off);
+  btn.addEventListener("pointercancel", off);
+  btn.addEventListener("pointerleave", off);
+});
+
+playBtn.addEventListener("click", () => {
+  started = true;
+  audioService.unlock();
+  startOverlay.classList.add("hidden");
+  for (const el of [walletCard, gpsCard, minimapWrap, jobBar, speedPill]) el.classList.remove("hidden");
+  syncTouchVisibility();
+  updateProfileUI();
+  updateJobUI();
+  updateModeUI();
+  applyEnvironment();
+  const mMode = audioService.getMusicMode();
+  musicBtn.textContent = mMode.id === "off" ? "🔇" : "♪";
+  showToast("info", `Bhopal Radio: ${mMode.label} playing! Press ♪ to switch`, `भोपाल रेडियो: ${mMode.hi} शुरू!`);
+});
+
+musicBtn.addEventListener("click", () => {
+  const m = audioService.cycleMusic();
+  musicBtn.textContent = m.id === "off" ? "🔇" : "♪";
+  showToast("info", `Radio: ${m.label}`, `रेडियो: ${m.hi}`);
+});
+
+musicVol.addEventListener("input", () => {
+  audioService.setMusicVolume(Number(musicVol.value) / 100);
+});
+
+jobBtn.addEventListener("click", () => (mission ? cancelMission() : startMission()));
+garageBtn.addEventListener("click", () => garageModal.classList.toggle("hidden"));
+garageCloseBtn.addEventListener("click", () => garageModal.classList.add("hidden"));
+modeBtn.addEventListener("click", togglePlayerMode);
+camBtn.addEventListener("click", cycleCamera);
+hornBtn.addEventListener("click", () => audioService.playHorn());
+mapBtn.addEventListener("click", () => mapModal.classList.toggle("hidden"));
+mapCloseBtn.addEventListener("click", () => mapModal.classList.add("hidden"));
+mapSearch.addEventListener("input", () => renderPoiList(mapSearch.value));
+settingsBtn.addEventListener("click", () => settingsModal.classList.toggle("hidden"));
+settingsCloseBtn.addEventListener("click", () => settingsModal.classList.add("hidden"));
+resetBtn.addEventListener("click", () => { resetVehicle(); settingsModal.classList.add("hidden"); });
+
+timeBtn.addEventListener("click", () => {
+  const m = timeService.cycleMode();
+  applyEnvironment();
+  showToast("info", `Time mode: ${m.toUpperCase()}`, `समय मोड: ${m.toUpperCase()}`);
+});
+weatherBtn.addEventListener("click", () => {
+  const m = weatherService.cycleOverride();
+  applyEnvironment();
+  showToast("info", `Weather mode: ${m.toUpperCase()}`, `मौसम मोड: ${m.toUpperCase()}`);
+});
+langBtn.addEventListener("click", () => {
+  const order = ["bilingual", "en", "hi"];
+  profile.language = order[(order.indexOf(profile.language) + 1) % order.length];
+  saveProfile(profile);
+  updateJobUI();
+  updateModeUI();
+  showToast("info", `Language: ${profile.language.toUpperCase()}`, `भाषा: ${profile.language.toUpperCase()}`);
+});
+audioToggle.addEventListener("change", () => audioService.setMuted(!audioToggle.checked));
+gfxSelect.addEventListener("change", () => {
+  const q = gfxSelect.value;
+  if (q === "low") {
+    renderer.setPixelRatio(1);
+    renderer.shadowMap.enabled = false;
+    useComposer = false;
+  } else if (q === "medium") {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.shadowMap.enabled = true;
+    useComposer = true;
+    bloomPass.strength = 0.16;
+  } else {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    useComposer = true;
+    bloomPass.strength = 0.26;
+  }
+  showToast("info", `Graphics: ${q.toUpperCase()}`, `ग्राफ़िक्स: ${q.toUpperCase()}`);
+});
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  bloomPass.setSize(window.innerWidth, window.innerHeight);
+  syncTouchVisibility();
+});
+
+// --- Main Loop ---
+let prevTime = performance.now();
+let envTick = 0;
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min((now - prevTime) / 1000, 0.05);
+  const elapsedSec = now / 1000;
+  prevTime = now;
+
+  // Periodic live clock/weather update
+  envTick += dt;
+  const wet = weatherService.stepWetness(dt);
+  const wState = weatherService.getEffectiveState();
+  if (envTick > 1.0) { envTick = 0; applyEnvironment(); }
+
+  // Water shader time, ripples, drifting clouds & bobbing boats
+  if (waterMat) waterMat.uniforms.uTime.value = elapsedSec;
+  waterTex.offset.x += dt * (0.014 + wet * 0.02);
+  waterTex.offset.y += dt * (0.008 + wet * 0.015);
+  if (clouds) {
+    for (const c of clouds) { c.position.x += dt * 1.8; if (c.position.x > 380) c.position.x = -380; }
+  }
+  boats.forEach((b, i) => {
+    b.position.y = -0.22 + Math.sin(elapsedSec * 1.4 + i * 2) * (0.14 + wet * 0.12);
+    b.rotation.z = Math.sin(elapsedSec * 1.1 + i) * (0.03 + wet * 0.025);
+  });
+
+  // 3D Rain streaks + pedestrian umbrellas + auto windshield wiper
+  const isRaining = wState.rainIntensity > 0.08;
+  for (const p of cityPlayers) {
+    if (p.mesh.userData.umbrella) p.mesh.userData.umbrella.visible = isRaining;
+  }
+  if (passengerNpc.userData.umbrella) passengerNpc.userData.umbrella.visible = isRaining;
+  if (playerMesh.userData.umbrella) playerMesh.userData.umbrella.visible = isRaining && playerMode === "walking";
+  if (autoMesh.userData.wiperPivot) {
+    autoMesh.userData.wiperPivot.rotation.z = isRaining
+      ? -0.2 + Math.sin(elapsedSec * 7.5) * 0.95
+      : -1.1;
+  }
+
+  if (isRaining) {
+    rainSystem.visible = true;
+    rainMat.opacity = 0.25 + wState.rainIntensity * 0.48;
+    const pos = rainGeo.attributes.position.array;
+    const px = playerMode === "driving" ? vehicle.x : human.x;
+    const pz = playerMode === "driving" ? vehicle.z : human.z;
+    for (let i = 0; i < RAIN_COUNT; i++) {
+      pos[i * 3 + 1] -= dt * (42 + wState.rainIntensity * 22);
+      if (pos[i * 3 + 1] < 0) {
+        pos[i * 3] = px + (Math.random() - 0.5) * 140;
+        pos[i * 3 + 1] = 45 + Math.random() * 15;
+        pos[i * 3 + 2] = pz + (Math.random() - 0.5) * 140;
+      }
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+  } else {
+    rainSystem.visible = false;
+  }
+
+  // Traffic slows naturally in rain
+  const weatherSpeedMult = 1 - wet * 0.28;
+  updateSignalsAndTraffic(elapsedSec, dt, weatherSpeedMult);
+  updateCityPlayers(now, dt);
+
+  // Controls
+  const gas = started && (keys.has("KeyW") || keys.has("ArrowUp") || touch.gas);
+  const brake = started && (keys.has("KeyS") || keys.has("ArrowDown") || touch.brake);
+  const left = started && (keys.has("KeyA") || keys.has("ArrowLeft") || touch.left);
+  const right = started && (keys.has("KeyD") || keys.has("ArrowRight") || touch.right);
+  const steerDir = (left ? 1 : 0) - (right ? 1 : 0);
+
+  if (playerMode === "driving") {
+    const grip = 1 - wet * 0.28;
+    if (gas && fuel > 0.2) {
+      vehicle.speed += currentSpec.accel * grip * dt;
+      fuel = Math.max(0.2, fuel - dt * currentSpec.fuelRate);
+    } else if (brake) {
+      vehicle.speed -= currentSpec.brake * grip * dt;
+    } else {
+      vehicle.speed *= Math.pow(wet > 0.2 ? 0.42 : 0.28, dt);
+    }
+    vehicle.speed = Math.max(-currentSpec.reverseMax, Math.min(currentSpec.maxSpeed * (1 - wet * 0.12), vehicle.speed));
+
+    if (Math.abs(vehicle.speed) > 0.6) {
+      const turnFactor = Math.min(1, Math.abs(vehicle.speed) / 12) * (vehicle.speed >= 0 ? 1 : -1);
+      vehicle.heading += steerDir * currentSpec.turnRate * turnFactor * dt;
+    }
+
+    vehicle.x += -Math.sin(vehicle.heading) * vehicle.speed * dt;
+    vehicle.z += -Math.cos(vehicle.heading) * vehicle.speed * dt;
+    const res = resolveCollisions(vehicle.x, vehicle.z, currentSpec.colRadius, false, true);
+    vehicle.x = Math.max(-CONFIG.worldHalfX, Math.min(CONFIG.worldHalfX, res.x));
+    vehicle.z = Math.max(4.8, Math.min(CONFIG.worldMaxZ, res.z));
+    if (res.hit) vehicle.speed *= 0.42;
+
+    const targetLean = steerDir * Math.min(1, Math.abs(vehicle.speed) / 28) * currentSpec.leanMax;
+    vehicle.lean += (targetLean - vehicle.lean) * Math.min(1, dt * 8);
+    const bounce = Math.abs(vehicle.speed) > 1 ? Math.sin(elapsedSec * 18) * currentSpec.bounceAmp : 0;
+    autoMesh.position.set(vehicle.x, 0.3 + bounce, vehicle.z);
+    autoMesh.rotation.y = vehicle.heading;
+    autoMesh.rotation.z = vehicle.lean;
+    for (const w of (autoMesh.userData.wheels || [])) w.rotation.x -= vehicle.speed * dt * 1.4;
+  } else {
+    const moving = gas || brake;
+    const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight");
+    const moveSpeed = sprint ? human.runSpeed : human.walkSpeed;
+    human.heading += steerDir * 2.8 * dt;
+    const dir = (gas ? 1 : 0) - (brake ? 1 : 0);
+    if (moving) {
+      human.x += -Math.sin(human.heading) * dir * moveSpeed * dt;
+      human.z += -Math.cos(human.heading) * dir * moveSpeed * dt;
+      const res = resolveCollisions(human.x, human.z, 1.0, true, true);
+      human.x = Math.max(-CONFIG.worldHalfX, Math.min(CONFIG.worldHalfX, res.x));
+      const onPier = Math.abs(human.x + 14) < 12.5;
+      human.z = Math.max(onPier ? -39 : 2.0, Math.min(CONFIG.worldMaxZ, res.z));
+      human.walkPhase += dt * (sprint ? 13 : 8.5);
+      const swing = Math.sin(human.walkPhase) * (sprint ? 0.65 : 0.48);
+      playerMesh.userData.legL.rotation.x = swing;
+      playerMesh.userData.legR.rotation.x = -swing;
+      playerMesh.userData.armL.rotation.x = -swing * 0.75;
+      playerMesh.userData.armR.rotation.x = swing * 0.75;
+    } else {
+      playerMesh.userData.legL.rotation.x *= 0.85;
+      playerMesh.userData.legR.rotation.x *= 0.85;
+      playerMesh.userData.armL.rotation.x *= 0.85;
+      playerMesh.userData.armR.rotation.x *= 0.85;
+    }
+    playerMesh.position.set(human.x, 0.3, human.z);
+    playerMesh.rotation.y = human.heading;
+    autoMesh.position.set(vehicle.x, 0.3, vehicle.z);
+    autoMesh.rotation.y = vehicle.heading;
+    autoMesh.rotation.z = 0;
+  }
+
+  // Update Audio
+  audioService.update(Math.abs(vehicle.speed), started && playerMode === "driving", started ? wState.rainIntensity : 0);
+
+  if (beaconGroup.visible) {
+    const s = 1 + Math.sin(now * 0.005) * 0.08;
+    ring.scale.set(s, s, 1);
+    passengerNpc.position.y = 0.3 + Math.abs(Math.sin(now * 0.004)) * 0.25;
+  }
+
+  if (started) {
+    const kmh = Math.round(Math.abs(vehicle.speed) * currentSpec.speedScale);
+    fuelFill.style.width = `${Math.round(fuel)}%`;
+
+    if (playerMode === "driving") {
+      speedVal.textContent = String(kmh);
+      gearVal.textContent = vehicle.speed < -0.5 ? "R" : kmh < 2 ? "N" : kmh < 20 ? "1" : kmh < 42 ? "2" : kmh < 72 ? "3" : "4";
+
+      const mode = CAMERA_MODES[camModeIdx];
+      const sinH = Math.sin(vehicle.heading), cosH = Math.cos(vehicle.heading);
+      // Hide driver silhouette only in DRIVER/DASH views so it never clips the camera
+      if (autoMesh.userData.driverGroup) {
+        autoMesh.userData.driverGroup.visible = mode !== "DRIVER" && mode !== "DASH";
+      }
+      if (mode === "DRIVER") {
+        // Unobstructed driver eye-level POV looking clearly through the windshield down VIP Road!
+        const forward = currentSpec.id === "auto" ? 0.72 : currentSpec.driverZ;
+        camera.position.set(vehicle.x - sinH * forward, currentSpec.driverY, vehicle.z - cosH * forward);
+        camera.lookAt(vehicle.x - sinH * 28, currentSpec.driverY - 0.85, vehicle.z - cosH * 28);
+      } else if (mode === "DASH") {
+        camera.position.set(vehicle.x - sinH * 0.2, currentSpec.driverY - 0.25, vehicle.z - cosH * 0.2);
+        camera.lookAt(vehicle.x - sinH * 26, 2.0, vehicle.z - cosH * 26);
+      } else if (mode === "REAR") {
+        camera.position.set(vehicle.x - sinH * (currentSpec.camBack * 0.8), currentSpec.camHeight * 0.72, vehicle.z - cosH * (currentSpec.camBack * 0.8));
+        camera.lookAt(vehicle.x + sinH * 10, 2.2, vehicle.z + cosH * 10);
+      } else if (mode === "ORBIT") {
+        const ot = now * 0.0005;
+        camera.position.set(vehicle.x + Math.cos(ot) * (currentSpec.camBack + 4), currentSpec.camHeight + 1.2, vehicle.z + Math.sin(ot) * (currentSpec.camBack + 4));
+        camera.lookAt(vehicle.x, 2.0, vehicle.z);
+      } else {
+        camera.position.lerp(new THREE.Vector3(vehicle.x + sinH * currentSpec.camBack, currentSpec.camHeight, vehicle.z + cosH * currentSpec.camBack), 1 - Math.pow(0.015, dt));
+        camera.lookAt(vehicle.x - sinH * 9, 2.2, vehicle.z - cosH * 9);
+      }
+      // Subtle speed-based FOV boost
+      const targetFov = 58 + Math.min(8, kmh * 0.14);
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
+      camera.updateProjectionMatrix();
+    } else {
+      speedVal.textContent = "WALK";
+      gearVal.textContent = "👣";
+      camera.position.lerp(new THREE.Vector3(human.x + Math.sin(human.heading) * 11.5, 6.2, human.z + Math.cos(human.heading) * 11.5), 1 - Math.pow(0.012, dt));
+      camera.lookAt(human.x - Math.sin(human.heading) * 4, 2.6, human.z - Math.cos(human.heading) * 4);
+    }
+
+    checkMissionProgress();
+    updateGps();
+  } else {
+    const t = now * 0.00022;
+    camera.position.set(Math.cos(t) * 36, 17, 12 + Math.sin(t) * 28);
+    camera.lookAt(0, 3, -6);
+  }
+
+  if (useComposer) {
+    composer.render();
+  } else {
+    renderer.render(scene, camera);
+  }
+}
+
+requestAnimationFrame(animate);

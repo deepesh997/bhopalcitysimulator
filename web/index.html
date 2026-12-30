@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Bhopal City Simulator • भोपाल सिटी सिम्युलेटर</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Start Overlay -->
+    <div id="start-overlay" class="overlay">
+      <div class="start-card">
+        <div class="badge">LIVE BHOPAL • REAL IST TIME &amp; WEATHER</div>
+        <h1>Bhopal City Simulator</h1>
+        <p class="hi-title">भोपाल सिटी सिम्युलेटर</p>
+        <p class="desc">Drive your sculpted yellow-green MP-04 auto-rickshaw along Upper Lake (Bhojtal) &amp; VIP Road with real Bhopal time, live Open-Meteo weather, A* GPS routing, traffic signals, and free-roaming residents.</p>
+        <button id="play-btn" class="btn-primary">Play Now • खेलना शुरू करें</button>
+        <div class="controls-hint">
+          <span><b>WASD</b> Drive / Walk</span>
+          <span><b>V</b> Vehicles</span>
+          <span><b>F</b> Exit / Board</span>
+          <span><b>C</b> Camera</span>
+          <span><b>M</b> Full Map</span>
+          <span><b>H</b> Horn</span>
+        </div>
+        <p class="attrib-inline">Map data © OpenStreetMap contributors (ODbL 1.0) • Weather: Open-Meteo</p>
+      </div>
+    </div>
+
+    <!-- Top-Left Wallet -->
+    <div id="wallet-card" class="hud-card hidden">
+      <div id="cash-display" class="cash">₹500</div>
+      <div id="meta-display" class="meta">Lv.1 • 0 rides</div>
+      <!-- Honest player count (1 connected player + 8 roaming city residents) -->
+      <div id="players-display" class="meta players-tag">👥 1 You • 8 Residents</div>
+    </div>
+
+    <!-- Top-Center GPS Navigation -->
+    <div id="gps-card" class="hud-card hidden">
+      <div id="gps-arrow" class="gps-arrow">▲</div>
+      <div class="gps-info">
+        <div id="gps-title" class="gps-title">Boat Club • Upper Lake</div>
+        <div id="gps-dist" class="gps-dist">0 m • Via VIP Road</div>
+      </div>
+    </div>
+
+    <!-- Top-Right Minimap, Real IST Clock & Live Weather -->
+    <div id="minimap-wrap" class="hud-card hidden">
+      <div class="env-strip">
+        <span id="ist-clock">--:-- IST</span>
+        <span id="weather-badge">⛅ --°C</span>
+      </div>
+      <canvas id="minimap" width="156" height="122"></canvas>
+      <div class="mini-actions">
+        <button id="map-btn" class="btn-mini" title="Full Map (M)">Map</button>
+        <button id="music-btn" class="btn-mini" title="Indian Radio Music">♪</button>
+        <button id="time-btn" class="btn-mini" title="Time Mode">LIVE</button>
+        <button id="weather-btn" class="btn-mini" title="Weather Mode">☀/🌧</button>
+        <button id="lang-btn" class="btn-mini" title="Toggle Language">EN/HI</button>
+        <button id="settings-btn" class="btn-mini" title="Settings">⚙</button>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Bottom-Center Job & Action Bar -->
+    <div id="job-bar" class="hud-card hidden">
+      <div id="job-text" class="job-text">Tap Start Fare for a passenger<br/><span>सवारी लेने के लिए क्लिक करें</span></div>
+      <div class="job-buttons">
+        <button id="garage-btn" class="btn-secondary" title="Switch Vehicle (V)">Veh<br/><span>वाहन</span></button>
+        <button id="cam-btn" class="btn-secondary" title="Camera Mode (C)">Cam<br/><span>Chase</span></button>
+        <button id="mode-btn" class="btn-secondary">Exit<br/><span>उतरें</span></button>
+        <button id="horn-btn" class="btn-secondary">Horn<br/><span>हॉर्न</span></button>
+        <button id="job-btn" class="btn-primary btn-sm">Start Fare<br/><span>सवारी लें</span></button>
+      </div>
+    </div>
+
+    <!-- Bottom-Right Instrument Cluster -->
+    <div id="speed-pill" class="hud-card hidden">
+      <div class="gauge-row">
+        <span id="speed-val">0</span>
+        <span id="speed-unit" class="unit">km/h</span>
+        <span id="gear-val" class="gear-pill">N</span>
+      </div>
+      <div class="fuel-wrap">
+        <div id="fuel-fill" class="fuel-fill"></div>
+      </div>
+      <div class="status-dots">
+        <span id="lamp-ind" class="ind-off">💡</span>
+        <span id="rain-ind" class="ind-off">🌧</span>
+        <span id="cam-ind">CHASE</span>
+      </div>
+    </div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <div class="touch-cluster left">
+        <button data-ctrl="left" class="touch-btn" aria-label="Steer Left">◀</button>
+        <button data-ctrl="right" class="touch-btn" aria-label="Steer Right">▶</button>
+      </div>
+      <div class="touch-cluster right">
+        <button data-ctrl="brake" class="touch-btn brake" aria-label="Brake or Reverse">▼</button>
+        <button data-ctrl="gas" class="touch-btn gas" aria-label="Accelerate">▲</button>
+      </div>
+    </div>
+
+    <!-- Full-Screen Map Modal (M key) -->
+    <div id="map-modal" class="modal hidden">
+      <div class="modal-card map-card">
+        <div class="modal-header">
+          <h3>Bhopal City Map • भोपाल मानचित्र</h3>
+          <button id="map-close-btn" class="btn-mini close-x">✕</button>
+        </div>
+        <div class="map-body">
+          <canvas id="full-map" width="600" height="400"></canvas>
+          <div class="poi-panel">
+            <input id="map-search" type="text" placeholder="Search landmark / जगह खोजें..." />
+            <div id="poi-list" class="poi-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vehicle Garage / Switcher Modal (V key) -->
+    <div id="garage-modal" class="modal hidden">
+      <div class="modal-card settings-card" style="width:460px;">
+        <div class="modal-header">
+          <h3>Bhopal Garage • वाहन चुनें</h3>
+          <button id="garage-close-btn" class="btn-mini close-x">✕</button>
+        </div>
+        <div id="vehicle-grid" class="poi-list" style="max-height:360px;"></div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal hidden">
+      <div class="modal-card settings-card">
+        <div class="modal-header">
+          <h3>Settings • सेटिंग्स</h3>
+          <button id="settings-close-btn" class="btn-mini close-x">✕</button>
+        </div>
+        <div class="settings-grid">
+          <label>Graphics Quality
+            <select id="gfx-select">
+              <option value="high">High (Shadows + Full Effects)</option>
+              <option value="medium" selected>Medium (Balanced)</option>
+              <option value="low">Low (Mobile Boost)</option>
+            </select>
+          </label>
+          <label class="toggle-row">
+            <span>Audio (Engine / Horn / Rain)</span>
+            <input id="audio-toggle" type="checkbox" checked />
+          </label>
+          <label>Indian Radio Volume
+            <input id="music-vol" type="range" min="0" max="100" value="28" style="width:100%;margin-top:4px;" />
+          </label>
+          <button id="reset-btn" class="btn-secondary">↺ Reset Vehicle to Boat Club</button>
+          <div class="settings-meta" id="weather-detail">Weather source: Loading...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-attrib">Map data © OpenStreetMap contributors (ODbL 1.0) • Weather: Open-Meteo</div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

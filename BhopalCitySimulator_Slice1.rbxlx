@@ -1,0 +1,2662 @@
+<roblox version="4">
+  <Item class="Workspace" referent="RBX000001">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <bool name="StreamingEnabled">true</bool>
+      <int name="StreamingMinRadius">128</int>
+      <int name="StreamingTargetRadius">512</int>
+      <float name="Gravity">196.2</float>
+    </Properties>
+  </Item>
+  <Item class="Lighting" referent="RBX000002">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <float name="ClockTime">17.2</float>
+      <float name="Brightness">2.2</float>
+      <Color3 name="Ambient">
+        <R>0.32</R>
+        <G>0.29</G>
+        <B>0.26</B>
+      </Color3>
+      <Color3 name="OutdoorAmbient">
+        <R>0.46</R>
+        <G>0.41</G>
+        <B>0.36</B>
+      </Color3>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="RBX000003">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="RBX000004">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="RBX000005">
+        <Properties>
+          <string name="Name">BhopalLocations</string>
+          <ProtectedString name="Source">--!strict
+-- Geographically grounded Bhopal landmark registry.
+-- Reference coordinates sourced from OpenStreetMap / public geographic data.
+-- © OpenStreetMap contributors (ODbL 1.0).
+
+local Types = require(script.Parent.Types)
+
+local BhopalLocations = {}
+
+-- Projection origin: Bhopal Boat Club / Upper Lake Promenade
+BhopalLocations.ORIGIN_LAT = 23.24273
+BhopalLocations.ORIGIN_LON = 77.38105
+BhopalLocations.STUDS_PER_METER = 0.25
+
+function BhopalLocations.projectLatLon(lat: number, lon: number): Vector3
+	local metersPerDegLat = 110750
+	local metersPerDegLon = 111320 * math.cos(math.rad(BhopalLocations.ORIGIN_LAT))
+	local eastMeters = (lon - BhopalLocations.ORIGIN_LON) * metersPerDegLon
+	local northMeters = (lat - BhopalLocations.ORIGIN_LAT) * metersPerDegLat
+	return Vector3.new(
+		eastMeters * BhopalLocations.STUDS_PER_METER,
+		1.0,
+		-northMeters * BhopalLocations.STUDS_PER_METER
+	)
+end
+
+-- Slice 1 uses hand-tuned hero positions along the playable VIP Road / Upper Lake corridor
+-- while keeping exact real-world lat/lon metadata for future OSM expansion chunks.
+local LIST: { Types.BhopalLandmark } = {
+	{
+		id = "boat_club",
+		nameEn = "Boat Club Promenade",
+		nameHi = "बोट क्लब घाट",
+		district = "Upper Lake",
+		lat = 23.24273,
+		lon = 77.38105,
+		position = Vector3.new(0, 1.5, 22),
+		isSlice1Stop = true,
+	},
+	{
+		id = "vip_road_west",
+		nameEn = "VIP Road Sunset Point",
+		nameHi = "वीआईपी रोड सूर्यास्त पॉइंट",
+		district = "VIP Road",
+		lat = 23.24400,
+		lon = 77.37650,
+		position = Vector3.new(-210, 1.5, 16),
+		isSlice1Stop = true,
+	},
+	{
+		id = "vip_road_arch",
+		nameEn = "VIP Road Heritage Gate",
+		nameHi = "वीआईपी रोड द्वार",
+		district = "VIP Road",
+		lat = 23.24520,
+		lon = 77.38600,
+		position = Vector3.new(210, 1.5, 16),
+		isSlice1Stop = true,
+	},
+	{
+		id = "shyamla_hills",
+		nameEn = "Shyamla Hills Viewpoint",
+		nameHi = "श्यामला हिल्स व्यूपॉइंट",
+		district = "Shyamla Hills",
+		lat = 23.23750,
+		lon = 77.38950,
+		position = Vector3.new(210, 1.5, 175),
+		isSlice1Stop = true,
+	},
+	{
+		id = "lake_view_chowk",
+		nameEn = "Lake View Chowk",
+		nameHi = "लेक व्यू चौक",
+		district = "Upper Lake",
+		lat = 23.24010,
+		lon = 77.38020,
+		position = Vector3.new(0, 1.5, 175),
+		isSlice1Stop = true,
+	},
+	{
+		id = "lower_lake_gate",
+		nameEn = "Lower Lake Overbridge Gate",
+		nameHi = "छोटा तालाब पुल",
+		district = "Lower Lake",
+		lat = 23.24650,
+		lon = 77.39450,
+		position = Vector3.new(-210, 1.5, 175),
+		isSlice1Stop = true,
+	},
+	-- Future city expansion landmarks (real coordinates retained for OSM pipeline)
+	{
+		id = "van_vihar",
+		nameEn = "Van Vihar National Park",
+		nameHi = "वन विहार राष्ट्रीय उद्यान",
+		district = "Van Vihar",
+		lat = 23.23000,
+		lon = 77.36640,
+		position = BhopalLocations.projectLatLon(23.23000, 77.36640),
+		isSlice1Stop = false,
+	},
+	{
+		id = "taj_ul_masajid",
+		nameEn = "Taj-ul-Masajid",
+		nameHi = "ताज-उल-मसाजिद",
+		district = "Old Bhopal",
+		lat = 23.26300,
+		lon = 77.39300,
+		position = BhopalLocations.projectLatLon(23.26300, 77.39300),
+		isSlice1Stop = false,
+	},
+	{
+		id = "new_market",
+		nameEn = "New Market",
+		nameHi = "न्यू मार्केट",
+		district = "New Market",
+		lat = 23.23560,
+		lon = 77.40060,
+		position = BhopalLocations.projectLatLon(23.23560, 77.40060),
+		isSlice1Stop = false,
+	},
+	{
+		id = "bhopal_junction",
+		nameEn = "Bhopal Junction Railway Station",
+		nameHi = "भोपाल जंक्शन रेलवे स्टेशन",
+		district = "Old Bhopal",
+		lat = 23.26720,
+		lon = 77.41300,
+		position = BhopalLocations.projectLatLon(23.26720, 77.41300),
+		isSlice1Stop = false,
+	},
+	{
+		id = "mp_nagar",
+		nameEn = "MP Nagar",
+		nameHi = "एमपी नगर",
+		district = "MP Nagar",
+		lat = 23.23350,
+		lon = 77.43260,
+		position = BhopalLocations.projectLatLon(23.23350, 77.43260),
+		isSlice1Stop = false,
+	},
+	{
+		id = "db_city_mall",
+		nameEn = "DB City Mall",
+		nameHi = "डीबी सिटी मॉल",
+		district = "MP Nagar",
+		lat = 23.23260,
+		lon = 77.43000,
+		position = BhopalLocations.projectLatLon(23.23260, 77.43000),
+		isSlice1Stop = false,
+	},
+	{
+		id = "rani_kamlapati",
+		nameEn = "Rani Kamlapati Railway Station",
+		nameHi = "रानी कमलापति स्टेशन",
+		district = "MP Nagar",
+		lat = 23.22160,
+		lon = 77.44010,
+		position = BhopalLocations.projectLatLon(23.22160, 77.44010),
+		isSlice1Stop = false,
+	},
+	{
+		id = "arera_colony",
+		nameEn = "Arera Colony",
+		nameHi = "अरेरा कॉलोनी",
+		district = "Arera Colony",
+		lat = 23.21120,
+		lon = 77.43290,
+		position = BhopalLocations.projectLatLon(23.21120, 77.43290),
+		isSlice1Stop = false,
+	},
+	{
+		id = "shahpura_lake",
+		nameEn = "Shahpura Lake",
+		nameHi = "शाहपुरा झील",
+		district = "Shahpura",
+		lat = 23.20000,
+		lon = 77.42170,
+		position = BhopalLocations.projectLatLon(23.20000, 77.42170),
+		isSlice1Stop = false,
+	},
+	{
+		id = "kolar_road",
+		nameEn = "Kolar Road",
+		nameHi = "कोलार रोड",
+		district = "Kolar",
+		lat = 23.20510,
+		lon = 77.41750,
+		position = BhopalLocations.projectLatLon(23.20510, 77.41750),
+		isSlice1Stop = false,
+	},
+	{
+		id = "bhel_township",
+		nameEn = "BHEL Township",
+		nameHi = "भेल टाउनशिप",
+		district = "BHEL",
+		lat = 23.24010,
+		lon = 77.46450,
+		position = BhopalLocations.projectLatLon(23.24010, 77.46450),
+		isSlice1Stop = false,
+	},
+	{
+		id = "raja_bhoj_airport",
+		nameEn = "Raja Bhoj Airport",
+		nameHi = "राजा भोज एयरपोर्ट",
+		district = "Gandhi Nagar",
+		lat = 23.28750,
+		lon = 77.33740,
+		position = BhopalLocations.projectLatLon(23.28750, 77.33740),
+		isSlice1Stop = false,
+	},
+}
+
+local BY_ID: { [string]: Types.BhopalLandmark } = {}
+local SLICE1_STOPS: { Types.BhopalLandmark } = {}
+
+for _, loc in LIST do
+	BY_ID[loc.id] = loc
+	if loc.isSlice1Stop then
+		table.insert(SLICE1_STOPS, loc)
+	end
+end
+
+function BhopalLocations.getAll(): { Types.BhopalLandmark }
+	return LIST
+end
+
+function BhopalLocations.getById(id: string): Types.BhopalLandmark?
+	return BY_ID[id]
+end
+
+function BhopalLocations.getSlice1Stops(): { Types.BhopalLandmark }
+	return SLICE1_STOPS
+end
+
+return BhopalLocations
+</ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX000006">
+        <Properties>
+          <string name="Name">Config</string>
+          <ProtectedString name="Source">--!strict
+-- Central gameplay, economy, security, and world configuration constants.
+
+local Config = {}
+
+Config.GameName = "Bhopal City Simulator"
+Config.GameNameHi = "भोपाल सिटी सिम्युलेटर"
+Config.AttributionText = "Map data © OpenStreetMap contributors (ODbL 1.0)"
+
+-- Persistence
+Config.DataStoreName = "BhopalCityProfile_v1"
+Config.ProfileSchemaVersion = 1
+Config.AutosaveIntervalSec = 60
+Config.SaveRetryAttempts = 3
+Config.SaveBackoffBaseSec = 1.5
+Config.ShutdownSaveBudgetSec = 15
+
+-- Economy (virtual INR / ₹ only)
+Config.StartingCash = 500
+Config.StartingBankBalance = 0
+Config.XpPerLevel = 250
+Config.MaxLevel = 100
+
+-- Vehicle definitions (Slice 1 ships Starter Auto-Rickshaw)
+Config.Vehicles = {
+	auto_rickshaw_starter = {
+		id = "auto_rickshaw_starter",
+		nameEn = "Bhopal Auto-Rickshaw",
+		nameHi = "भोपाल ऑटो-रिक्शा",
+		price = 0,
+		maxSpeed = 62,
+		torque = 18,
+		turnSpeed = 2.6,
+		seats = 3,
+	},
+}
+
+-- Taxi / Auto-rickshaw job tuning
+Config.Job = {
+	typeId = "auto_rickshaw",
+	baseFare = 80,
+	farePerStud = 0.25,
+	minFare = 110,
+	maxFare = 450,
+	xpRewardBase = 35,
+	checkpointRadius = 26,
+	cooldownSec = 3,
+	-- Anti-teleport / sanity limit (studs per second allowed above nominal maxSpeed)
+	maxReasonableSpeedStudsPerSec = 110,
+	minStepDurationSec = 1.5,
+}
+
+-- Server-side RemoteEvent rate limits (seconds between accepted requests)
+Config.RateLimits = {
+	RequestSpawnVehicle = 3.0,
+	RequestStartJob = 2.0,
+	RequestCancelJob = 2.0,
+	RequestClaimStep = 0.5,
+	RequestLanguage = 1.0,
+	RequestHonk = 1.2,
+}
+
+-- Slice 1 world geometry constants (Upper Lake &amp; VIP Road district)
+Config.World = {
+	RoadY = 1.0,
+	WaterY = -1.6,
+	RoadWidth = 28,
+	FootpathWidth = 6,
+	SpawnPosition = Vector3.new(-16, 4.0, 26),
+	StarterVehicleSpawn = Vector3.new(0, 3.2, 22),
+}
+
+return Config
+</ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX000007">
+        <Properties>
+          <string name="Name">JobDefinitions</string>
+          <ProtectedString name="Source">--!strict
+-- Pure fare calculation and route selection helpers shared by server &amp; UI preview.
+
+local Config = require(script.Parent.Config)
+local BhopalLocations = require(script.Parent.BhopalLocations)
+
+local JobDefinitions = {}
+
+function JobDefinitions.calculateFare(pickupPos: Vector3, dropoffPos: Vector3): number
+	local dist = (dropoffPos - pickupPos).Magnitude
+	local raw = Config.Job.baseFare + math.floor(dist * Config.Job.farePerStud + 0.5)
+	return math.clamp(raw, Config.Job.minFare, Config.Job.maxFare)
+end
+
+function JobDefinitions.pickRandomRoute(rng: Random): (string, string, number)
+	local stops = BhopalLocations.getSlice1Stops()
+	local pickupIdx = rng:NextInteger(1, #stops)
+	local dropoffIdx = rng:NextInteger(1, #stops - 1)
+	if dropoffIdx &gt;= pickupIdx then
+		dropoffIdx += 1
+	end
+	local pickup = stops[pickupIdx]
+	local dropoff = stops[dropoffIdx]
+	local fare = JobDefinitions.calculateFare(pickup.position, dropoff.position)
+	return pickup.id, dropoff.id, fare
+end
+
+return JobDefinitions
+</ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX000008">
+        <Properties>
+          <string name="Name">RemoteNames</string>
+          <ProtectedString name="Source">--!strict
+-- Single source of truth for RemoteEvent names.
+
+local RemoteNames = {
+	FolderName = "Remotes",
+
+	-- Server -&gt; Client
+	ProfileSync = "ProfileSync",
+	JobStateSync = "JobStateSync",
+	ToastNotify = "ToastNotify",
+
+	-- Client -&gt; Server
+	RequestSpawnVehicle = "RequestSpawnVehicle",
+	RequestStartJob = "RequestStartJob",
+	RequestCancelJob = "RequestCancelJob",
+	RequestClaimStep = "RequestClaimStep",
+	RequestLanguage = "RequestLanguage",
+	RequestHonk = "RequestHonk",
+}
+
+return RemoteNames
+</ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX000009">
+        <Properties>
+          <string name="Name">Types</string>
+          <ProtectedString name="Source">--!strict
+-- Shared type definitions for Bhopal City Simulator.
+
+export type LanguageMode = "bilingual" | "en" | "hi"
+
+export type PlayerSettings = {
+	language: LanguageMode,
+}
+
+export type PlayerProfile = {
+	schemaVersion: number,
+	cash: number,
+	bankBalance: number,
+	xp: number,
+	level: number,
+	completedRides: number,
+	totalEarned: number,
+	ownedVehicles: { string },
+	settings: PlayerSettings,
+	lastSavedAt: number,
+}
+
+export type ProfileSnapshot = {
+	cash: number,
+	xp: number,
+	level: number,
+	completedRides: number,
+	totalEarned: number,
+	language: LanguageMode,
+}
+
+export type BhopalLandmark = {
+	id: string,
+	nameEn: string,
+	nameHi: string,
+	district: string,
+	lat: number,
+	lon: number,
+	position: Vector3,
+	isSlice1Stop: boolean,
+}
+
+export type JobStage = "idle" | "pickup" | "dropoff"
+
+export type JobStateSnapshot = {
+	status: JobStage,
+	jobType: string?,
+	pickupId: string?,
+	pickupNameEn: string?,
+	pickupNameHi: string?,
+	dropoffId: string?,
+	dropoffNameEn: string?,
+	dropoffNameHi: string?,
+	targetPosition: Vector3?,
+	estimatedFare: number,
+	messageEn: string,
+	messageHi: string,
+}
+
+export type ToastKind = "info" | "success" | "warning" | "error"
+
+export type ToastPayload = {
+	kind: ToastKind,
+	textEn: string,
+	textHi: string,
+}
+
+return {}
+</ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="RBX000010">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Folder" referent="RBX000011">
+      <Properties>
+        <string name="Name">Server</string>
+      </Properties>
+      <Item class="Script" referent="RBX000012">
+        <Properties>
+          <string name="Name">Main</string>
+          <ProtectedString name="Source">--!strict
+-- Server bootstrap entrypoint for Bhopal City Simulator (Slice 1).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local RemoteNames = require(Shared:WaitForChild("RemoteNames"))
+
+local Services = script.Parent:WaitForChild("Services")
+local RemoteRegistry = require(Services:WaitForChild("RemoteRegistry"))
+local SecurityGuard = require(Services:WaitForChild("SecurityGuard"))
+local ProfileService = require(Services:WaitForChild("ProfileService"))
+local EconomyService = require(Services:WaitForChild("EconomyService"))
+local VehicleService = require(Services:WaitForChild("VehicleService"))
+local TaxiJobService = require(Services:WaitForChild("TaxiJobService"))
+local WorldBuilder = require(Services:WaitForChild("WorldBuilder"))
+
+-- 1. Initialize infrastructure &amp; world
+RemoteRegistry.init()
+ProfileService.init()
+WorldBuilder.build()
+VehicleService.init()
+TaxiJobService.init()
+
+-- 2. Wire language preference remote
+local langRemote = RemoteRegistry.getEvent(RemoteNames.RequestLanguage)
+langRemote.OnServerEvent:Connect(function(player: Player, mode: any)
+	if not SecurityGuard.checkRateLimit(player, RemoteNames.RequestLanguage) then
+		return
+	end
+	if not SecurityGuard.isValidNonEmptyString(mode, 16) then
+		return
+	end
+	EconomyService.setLanguage(player, mode)
+end)
+
+-- 3. Player lifecycle
+local function onPlayerAdded(player: Player)
+	ProfileService.loadPlayer(player)
+	EconomyService.syncPlayer(player)
+	TaxiJobService.syncIdle(player)
+
+	-- Spawn starter auto-rickshaw near Boat Club Promenade
+	local offsetX = (player.UserId % 5) * 8 - 8
+	VehicleService.spawnVehicleForPlayer(
+		player,
+		"auto_rickshaw_starter",
+		CFrame.new(Config.World.StarterVehicleSpawn + Vector3.new(offsetX, 0, 0))
+	)
+end
+
+local function onPlayerRemoving(player: Player)
+	TaxiJobService.clearPlayer(player)
+	VehicleService.removePlayerVehicle(player)
+	SecurityGuard.clearPlayer(player)
+	ProfileService.releasePlayer(player)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+Players.PlayerRemoving:Connect(onPlayerRemoving)
+
+for _, existingPlayer in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, existingPlayer)
+end
+
+-- 4. Start autosave loop &amp; bind shutdown save
+ProfileService.startAutosave()
+game:BindToClose(function()
+	ProfileService.saveAllOnShutdown()
+end)
+
+print("[BhopalCitySimulator] Server initialized — Slice 1 (Upper Lake &amp; VIP Road).")
+</ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="Folder" referent="RBX000013">
+        <Properties>
+          <string name="Name">Services</string>
+        </Properties>
+        <Item class="ModuleScript" referent="RBX000014">
+          <Properties>
+            <string name="Name">EconomyService</string>
+            <ProtectedString name="Source">--!strict
+-- Server-authoritative economy ledger for virtual INR (₹) currency, XP, and level.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local RemoteNames = require(Shared:WaitForChild("RemoteNames"))
+
+local ProfileService = require(script.Parent.ProfileService)
+local RemoteRegistry = require(script.Parent.RemoteRegistry)
+
+local EconomyService = {}
+
+function EconomyService.syncPlayer(player: Player)
+	local profile = ProfileService.getProfile(player)
+	if not profile then
+		return
+	end
+	local ev = RemoteRegistry.getEvent(RemoteNames.ProfileSync)
+	ev:FireClient(player, ProfileService.toSnapshot(profile))
+end
+
+function EconomyService.notifyToast(player: Player, kind: string, textEn: string, textHi: string)
+	local ev = RemoteRegistry.getEvent(RemoteNames.ToastNotify)
+	ev:FireClient(player, {
+		kind = kind,
+		textEn = textEn,
+		textHi = textHi,
+	})
+end
+
+function EconomyService.creditCash(player: Player, amount: number, reason: string?): boolean
+	if typeof(amount) ~= "number" or amount &lt;= 0 or amount ~= amount or amount == math.huge then
+		return false
+	end
+	local profile = ProfileService.getProfile(player)
+	if not profile then
+		return false
+	end
+
+	local whole = math.floor(amount)
+	if whole &lt;= 0 then
+		return false
+	end
+
+	profile.cash += whole
+	profile.totalEarned += whole
+	ProfileService.markDirty(player)
+	EconomyService.syncPlayer(player)
+	if reason then
+		print(string.format("[Economy] +%d INR for %s (%s)", whole, player.Name, reason))
+	end
+	return true
+end
+
+function EconomyService.debitCash(player: Player, amount: number, reason: string?): boolean
+	if typeof(amount) ~= "number" or amount &lt;= 0 or amount ~= amount or amount == math.huge then
+		return false
+	end
+	local profile = ProfileService.getProfile(player)
+	if not profile then
+		return false
+	end
+
+	local whole = math.floor(amount)
+	if whole &lt;= 0 or profile.cash &lt; whole then
+		return false
+	end
+
+	profile.cash -= whole
+	ProfileService.markDirty(player)
+	EconomyService.syncPlayer(player)
+	if reason then
+		print(string.format("[Economy] -%d INR for %s (%s)", whole, player.Name, reason))
+	end
+	return true
+end
+
+function EconomyService.awardRideCompletion(player: Player, fare: number, xpGain: number): boolean
+	local profile = ProfileService.getProfile(player)
+	if not profile then
+		return false
+	end
+
+	local wholeFare = math.max(0, math.floor(fare))
+	local wholeXp = math.max(0, math.floor(xpGain))
+	profile.cash += wholeFare
+	profile.totalEarned += wholeFare
+	profile.completedRides += 1
+	profile.xp += wholeXp
+
+	local expectedLevel = math.clamp(1 + math.floor(profile.xp / Config.XpPerLevel), 1, Config.MaxLevel)
+	local leveledUp = expectedLevel &gt; profile.level
+	profile.level = expectedLevel
+
+	ProfileService.markDirty(player)
+	EconomyService.syncPlayer(player)
+
+	if leveledUp then
+		EconomyService.notifyToast(
+			player,
+			"success",
+			string.format("Level Up! Now Level %d", profile.level),
+			string.format("लेवल अप! अब लेवल %d", profile.level)
+		)
+	end
+	return true
+end
+
+function EconomyService.ownsVehicle(player: Player, vehicleId: string): boolean
+	local profile = ProfileService.getProfile(player)
+	if not profile then
+		return false
+	end
+	for _, ownedId in profile.ownedVehicles do
+		if ownedId == vehicleId then
+			return true
+		end
+	end
+	return false
+end
+
+function EconomyService.setLanguage(player: Player, mode: string): boolean
+	if mode ~= "bilingual" and mode ~= "en" and mode ~= "hi" then
+		return false
+	end
+	local profile = ProfileService.getProfile(player)
+	if not profile then
+		return false
+	end
+	profile.settings.language = mode
+	ProfileService.markDirty(player)
+	EconomyService.syncPlayer(player)
+	return true
+end
+
+return EconomyService
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX000015">
+          <Properties>
+            <string name="Name">ProfileService</string>
+            <ProtectedString name="Source">--!strict
+-- Server-authoritative DataStore persistence for Bhopal City Simulator.
+-- Includes schema versioning, migrations, validation, retry backoff,
+-- dirty-flag autosave, PlayerRemoving save, BindToClose bounded save,
+-- and safe in-memory fallback for unpublished Studio sessions.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Types = require(Shared:WaitForChild("Types"))
+
+local ProfileService = {}
+
+local profileStore: DataStore? = nil
+local useMockStore = false
+local mockStorage: { [string]: any } = {}
+
+local profiles: { [number]: Types.PlayerProfile } = {}
+local dirtyFlags: { [number]: boolean } = {}
+local savingFlags: { [number]: boolean } = {}
+local onProfileLoadedCallbacks: { (Player, Types.PlayerProfile) -&gt; () } = {}
+
+local function createDefaultProfile(): Types.PlayerProfile
+	return {
+		schemaVersion = Config.ProfileSchemaVersion,
+		cash = Config.StartingCash,
+		bankBalance = Config.StartingBankBalance,
+		xp = 0,
+		level = 1,
+		completedRides = 0,
+		totalEarned = 0,
+		ownedVehicles = { "auto_rickshaw_starter" },
+		settings = {
+			language = "bilingual",
+		},
+		lastSavedAt = os.time(),
+	}
+end
+
+local function sanitizeNumber(value: any, fallback: number, minVal: number): number
+	if typeof(value) ~= "number" or value ~= value or value == math.huge or value == -math.huge then
+		return fallback
+	end
+	local floored = math.floor(value)
+	if floored &lt; minVal then
+		return minVal
+	end
+	return floored
+end
+
+local function migrateAndValidate(raw: any): Types.PlayerProfile
+	local defaults = createDefaultProfile()
+	if typeof(raw) ~= "table" then
+		return defaults
+	end
+
+	-- Future schema migrations run sequentially here when ProfileSchemaVersion &gt; 1
+	local version = sanitizeNumber(raw.schemaVersion, 1, 1)
+	if version &lt; Config.ProfileSchemaVersion then
+		raw.schemaVersion = Config.ProfileSchemaVersion
+	end
+
+	local owned: { string } = {}
+	local seen: { [string]: boolean } = {}
+	if typeof(raw.ownedVehicles) == "table" then
+		for _, v in raw.ownedVehicles do
+			if typeof(v) == "string" and Config.Vehicles[v] and not seen[v] then
+				seen[v] = true
+				table.insert(owned, v)
+			end
+		end
+	end
+	if not seen["auto_rickshaw_starter"] then
+		table.insert(owned, 1, "auto_rickshaw_starter")
+	end
+
+	local lang: Types.LanguageMode = "bilingual"
+	if typeof(raw.settings) == "table" then
+		local candidate = raw.settings.language
+		if candidate == "bilingual" or candidate == "en" or candidate == "hi" then
+			lang = candidate
+		end
+	end
+
+	return {
+		schemaVersion = Config.ProfileSchemaVersion,
+		cash = sanitizeNumber(raw.cash, defaults.cash, 0),
+		bankBalance = sanitizeNumber(raw.bankBalance, defaults.bankBalance, 0),
+		xp = sanitizeNumber(raw.xp, 0, 0),
+		level = math.clamp(sanitizeNumber(raw.level, 1, 1), 1, Config.MaxLevel),
+		completedRides = sanitizeNumber(raw.completedRides, 0, 0),
+		totalEarned = sanitizeNumber(raw.totalEarned, 0, 0),
+		ownedVehicles = owned,
+		settings = {
+			language = lang,
+		},
+		lastSavedAt = sanitizeNumber(raw.lastSavedAt, os.time(), 0),
+	}
+end
+
+local function getKey(userId: number): string
+	return "player_" .. tostring(userId)
+end
+
+local function deepCopy(tbl: any): any
+	if typeof(tbl) ~= "table" then
+		return tbl
+	end
+	local copy = {}
+	for k, v in tbl do
+		copy[k] = deepCopy(v)
+	end
+	return copy
+end
+
+function ProfileService.init()
+	if game.GameId == 0 then
+		useMockStore = true
+		warn("[ProfileService] Unpublished place detected (GameId == 0). Using in-memory mock DataStore.")
+		return
+	end
+
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(Config.DataStoreName)
+	end)
+
+	if ok and result then
+		profileStore = result
+		useMockStore = false
+	else
+		useMockStore = true
+		warn("[ProfileService] DataStore unavailable; falling back to in-memory mock store: " .. tostring(result))
+	end
+end
+
+function ProfileService.onProfileLoaded(cb: (Player, Types.PlayerProfile) -&gt; ())
+	table.insert(onProfileLoadedCallbacks, cb)
+end
+
+function ProfileService.loadPlayer(player: Player): Types.PlayerProfile
+	local key = getKey(player.UserId)
+	local rawData: any = nil
+
+	if useMockStore or not profileStore then
+		rawData = deepCopy(mockStorage[key])
+	else
+		local store = profileStore
+		for attempt = 1, Config.SaveRetryAttempts do
+			local ok, result = pcall(function()
+				return store:GetAsync(key)
+			end)
+			if ok then
+				rawData = result
+				break
+			end
+			warn(string.format("[ProfileService] GetAsync failed for %s (attempt %d): %s", key, attempt, tostring(result)))
+			if attempt &lt; Config.SaveRetryAttempts then
+				task.wait(Config.SaveBackoffBaseSec * attempt)
+			end
+		end
+	end
+
+	local profile = migrateAndValidate(rawData)
+	profiles[player.UserId] = profile
+	dirtyFlags[player.UserId] = false
+
+	for _, cb in onProfileLoadedCallbacks do
+		task.spawn(cb, player, profile)
+	end
+
+	return profile
+end
+
+function ProfileService.getProfile(player: Player): Types.PlayerProfile?
+	return profiles[player.UserId]
+end
+
+function ProfileService.markDirty(player: Player)
+	if profiles[player.UserId] then
+		dirtyFlags[player.UserId] = true
+	end
+end
+
+function ProfileService.toSnapshot(profile: Types.PlayerProfile): Types.ProfileSnapshot
+	return {
+		cash = profile.cash,
+		xp = profile.xp,
+		level = profile.level,
+		completedRides = profile.completedRides,
+		totalEarned = profile.totalEarned,
+		language = profile.settings.language,
+	}
+end
+
+function ProfileService.savePlayer(player: Player, force: boolean?): boolean
+	local userId = player.UserId
+	local profile = profiles[userId]
+	if not profile then
+		return false
+	end
+	if not force and not dirtyFlags[userId] then
+		return true
+	end
+	if savingFlags[userId] then
+		return false
+	end
+
+	savingFlags[userId] = true
+	profile.lastSavedAt = os.time()
+	local payload = deepCopy(profile)
+	local key = getKey(userId)
+	local success = false
+
+	if useMockStore or not profileStore then
+		mockStorage[key] = payload
+		success = true
+	else
+		local store = profileStore
+		for attempt = 1, Config.SaveRetryAttempts do
+			local ok, err = pcall(function()
+				store:UpdateAsync(key, function()
+					return payload
+				end)
+			end)
+			if ok then
+				success = true
+				break
+			end
+			warn(string.format("[ProfileService] UpdateAsync failed for %s (attempt %d): %s", key, attempt, tostring(err)))
+			if attempt &lt; Config.SaveRetryAttempts then
+				task.wait(Config.SaveBackoffBaseSec * attempt)
+			end
+		end
+	end
+
+	savingFlags[userId] = nil
+	if success then
+		dirtyFlags[userId] = false
+	end
+	return success
+end
+
+function ProfileService.releasePlayer(player: Player)
+	ProfileService.savePlayer(player, true)
+	profiles[player.UserId] = nil
+	dirtyFlags[player.UserId] = nil
+	savingFlags[player.UserId] = nil
+end
+
+function ProfileService.startAutosave()
+	task.spawn(function()
+		while true do
+			task.wait(Config.AutosaveIntervalSec)
+			for _, player in Players:GetPlayers() do
+				if dirtyFlags[player.UserId] then
+					task.spawn(ProfileService.savePlayer, player, false)
+				end
+			end
+		end
+	end)
+end
+
+function ProfileService.saveAllOnShutdown()
+	local deadline = os.clock() + Config.ShutdownSaveBudgetSec
+	local pending = 0
+	for _, player in Players:GetPlayers() do
+		pending += 1
+		task.spawn(function()
+			ProfileService.savePlayer(player, true)
+			pending -= 1
+		end)
+	end
+	while pending &gt; 0 and os.clock() &lt; deadline do
+		task.wait(0.1)
+	end
+end
+
+return ProfileService
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX000016">
+          <Properties>
+            <string name="Name">RemoteRegistry</string>
+            <ProtectedString name="Source">--!strict
+-- Creates and exposes ReplicatedStorage.Remotes for server &amp; client communication.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local RemoteNames = require(Shared:WaitForChild("RemoteNames"))
+
+local RemoteRegistry = {}
+
+local remotesFolder: Folder? = nil
+local events: { [string]: RemoteEvent } = {}
+
+local EVENT_KEYS = {
+	RemoteNames.ProfileSync,
+	RemoteNames.JobStateSync,
+	RemoteNames.ToastNotify,
+	RemoteNames.RequestSpawnVehicle,
+	RemoteNames.RequestStartJob,
+	RemoteNames.RequestCancelJob,
+	RemoteNames.RequestClaimStep,
+	RemoteNames.RequestLanguage,
+	RemoteNames.RequestHonk,
+}
+
+function RemoteRegistry.init()
+	if remotesFolder then
+		return
+	end
+
+	local existing = ReplicatedStorage:FindFirstChild(RemoteNames.FolderName)
+	local folder: Folder
+	if existing and existing:IsA("Folder") then
+		folder = existing
+	else
+		folder = Instance.new("Folder")
+		folder.Name = RemoteNames.FolderName
+		folder.Parent = ReplicatedStorage
+	end
+
+	for _, name in EVENT_KEYS do
+		local found = folder:FindFirstChild(name)
+		local ev: RemoteEvent
+		if found and found:IsA("RemoteEvent") then
+			ev = found
+		else
+			ev = Instance.new("RemoteEvent")
+			ev.Name = name
+			ev.Parent = folder
+		end
+		events[name] = ev
+	end
+
+	remotesFolder = folder
+end
+
+function RemoteRegistry.getEvent(name: string): RemoteEvent
+	if not remotesFolder then
+		RemoteRegistry.init()
+	end
+	local ev = events[name]
+	assert(ev, "Unknown RemoteEvent requested: " .. tostring(name))
+	return ev
+end
+
+return RemoteRegistry
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX000017">
+          <Properties>
+            <string name="Name">SecurityGuard</string>
+            <ProtectedString name="Source">--!strict
+-- Server-side rate limiting and strict payload validation helper.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+
+local SecurityGuard = {}
+
+local lastCallTimestamps: { [number]: { [string]: number } } = {}
+
+function SecurityGuard.checkRateLimit(player: Player, actionName: string, overrideCooldown: number?): boolean
+	local cooldown = overrideCooldown or Config.RateLimits[actionName] or 0.5
+	local now = os.clock()
+	local userId = player.UserId
+
+	local bucket = lastCallTimestamps[userId]
+	if not bucket then
+		bucket = {}
+		lastCallTimestamps[userId] = bucket
+	end
+
+	local last = bucket[actionName]
+	if last and (now - last) &lt; cooldown then
+		return false
+	end
+
+	bucket[actionName] = now
+	return true
+end
+
+function SecurityGuard.clearPlayer(player: Player)
+	lastCallTimestamps[player.UserId] = nil
+end
+
+function SecurityGuard.isValidNonEmptyString(value: any, maxLen: number?): boolean
+	if typeof(value) ~= "string" then
+		return false
+	end
+	local len = #value
+	if len == 0 then
+		return false
+	end
+	if maxLen and len &gt; maxLen then
+		return false
+	end
+	return true
+end
+
+function SecurityGuard.isFiniteNonNegativeInt(value: any): boolean
+	if typeof(value) ~= "number" then
+		return false
+	end
+	if value ~= value or value == math.huge or value == -math.huge then
+		return false
+	end
+	return value &gt;= 0 and math.floor(value) == value
+end
+
+return SecurityGuard
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX000018">
+          <Properties>
+            <string name="Name">TaxiJobService</string>
+            <ProtectedString name="Source">--!strict
+-- Server-authoritative Auto-Rickshaw / Taxi employment mission service.
+-- Validates proximity, minimum elapsed travel time (anti-teleport), and cooldowns.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local BhopalLocations = require(Shared:WaitForChild("BhopalLocations"))
+local JobDefinitions = require(Shared:WaitForChild("JobDefinitions"))
+local RemoteNames = require(Shared:WaitForChild("RemoteNames"))
+local Types = require(Shared:WaitForChild("Types"))
+
+local EconomyService = require(script.Parent.EconomyService)
+local SecurityGuard = require(script.Parent.SecurityGuard)
+local RemoteRegistry = require(script.Parent.RemoteRegistry)
+
+local TaxiJobService = {}
+
+type ActiveMission = {
+	jobType: string,
+	stage: "pickup" | "dropoff",
+	pickupId: string,
+	dropoffId: string,
+	fare: number,
+	startedAt: number,
+	stageStartedAt: number,
+	stageStartPos: Vector3,
+	marker: Part?,
+}
+
+local missions: { [number]: ActiveMission } = {}
+local lastCompletedAt: { [number]: number } = {}
+local markersFolder: Folder? = nil
+local rng = Random.new()
+
+local function getMarkersFolder(): Folder
+	if markersFolder and markersFolder.Parent then
+		return markersFolder
+	end
+	local existing = workspace:FindFirstChild("JobMarkers")
+	if existing and existing:IsA("Folder") then
+		markersFolder = existing
+		return existing
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "JobMarkers"
+	folder.Parent = workspace
+	markersFolder = folder
+	return folder
+end
+
+local function createMarker(userId: number, pos: Vector3, isDropoff: boolean, titleEn: string, titleHi: string): Part
+	local part = Instance.new("Part")
+	part.Name = string.format("JobMarker_%d", userId)
+	part.Shape = Enum.PartType.Cylinder
+	part.Size = Vector3.new(0.8, 18, 18)
+	part.CFrame = CFrame.new(pos + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.Material = Enum.Material.Neon
+	part.Transparency = 0.35
+	part.Color = if isDropoff then Color3.fromRGB(16, 185, 129) else Color3.fromRGB(245, 158, 11)
+
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(0, 220, 0, 56)
+	bb.StudsOffset = Vector3.new(0, 12, 0)
+	bb.AlwaysOnTop = true
+	bb.MaxDistance = 420
+	bb.Parent = part
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = Color3.fromRGB(18, 24, 32)
+	label.BackgroundTransparency = 0.2
+	label.TextColor3 = part.Color
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.Text = if isDropoff
+		then string.format("DROP-OFF • %s\n%s", titleEn, titleHi)
+		else string.format("PICKUP • %s\n%s", titleEn, titleHi)
+	label.Parent = bb
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = label
+
+	part.Parent = getMarkersFolder()
+	return part
+end
+
+local function destroyMarker(mission: ActiveMission?)
+	if mission and mission.marker and mission.marker.Parent then
+		mission.marker:Destroy()
+		mission.marker = nil
+	end
+end
+
+local function getPlayerPosition(player: Player): Vector3?
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if hrp and hrp:IsA("BasePart") then
+		return hrp.Position
+	end
+	return nil
+end
+
+local function syncJobState(player: Player)
+	local ev = RemoteRegistry.getEvent(RemoteNames.JobStateSync)
+	local mission = missions[player.UserId]
+	if not mission then
+		local idle: Types.JobStateSnapshot = {
+			status = "idle",
+			jobType = nil,
+			pickupId = nil,
+			pickupNameEn = nil,
+			pickupNameHi = nil,
+			dropoffId = nil,
+			dropoffNameEn = nil,
+			dropoffNameHi = nil,
+			targetPosition = nil,
+			estimatedFare = 0,
+			messageEn = "Board your Auto-Rickshaw and start a fare",
+			messageHi = "ऑटो-रिक्शा में बैठें और सवारी शुरू करें",
+		}
+		ev:FireClient(player, idle)
+		return
+	end
+
+	local pickup = BhopalLocations.getById(mission.pickupId)
+	local dropoff = BhopalLocations.getById(mission.dropoffId)
+	local targetPos = if mission.stage == "pickup" and pickup
+		then pickup.position
+		elseif dropoff then dropoff.position
+		else nil
+
+	local snapshot: Types.JobStateSnapshot = {
+		status = mission.stage,
+		jobType = mission.jobType,
+		pickupId = mission.pickupId,
+		pickupNameEn = pickup and pickup.nameEn or mission.pickupId,
+		pickupNameHi = pickup and pickup.nameHi or mission.pickupId,
+		dropoffId = mission.dropoffId,
+		dropoffNameEn = dropoff and dropoff.nameEn or mission.dropoffId,
+		dropoffNameHi = dropoff and dropoff.nameHi or mission.dropoffId,
+		targetPosition = targetPos,
+		estimatedFare = mission.fare,
+		messageEn = if mission.stage == "pickup"
+			then "Drive to pickup passenger"
+			else "Drop passenger at destination",
+		messageHi = if mission.stage == "pickup"
+			then "यात्री को लेने जाएं"
+			else "यात्री को गंतव्य पर छोड़ें",
+	}
+	ev:FireClient(player, snapshot)
+end
+
+function TaxiJobService.startJob(player: Player, jobType: string): boolean
+	if jobType ~= Config.Job.typeId then
+		EconomyService.notifyToast(player, "error", "Invalid job type.", "अमान्य कार्य।")
+		return false
+	end
+	if missions[player.UserId] then
+		EconomyService.notifyToast(player, "warning", "Finish or cancel your current fare first.", "पहले वर्तमान सवारी पूरी या रद्द करें।")
+		return false
+	end
+
+	local lastDone = lastCompletedAt[player.UserId]
+	if lastDone and (os.clock() - lastDone) &lt; Config.Job.cooldownSec then
+		EconomyService.notifyToast(player, "warning", "Next fare available shortly.", "अगली सवारी शीघ्र उपलब्ध होगी।")
+		return false
+	end
+
+	local pos = getPlayerPosition(player)
+	if not pos then
+		return false
+	end
+
+	local pickupId, dropoffId, fare = JobDefinitions.pickRandomRoute(rng)
+	local pickup = BhopalLocations.getById(pickupId)
+	if not pickup then
+		return false
+	end
+
+	local now = os.clock()
+	local mission: ActiveMission = {
+		jobType = jobType,
+		stage = "pickup",
+		pickupId = pickupId,
+		dropoffId = dropoffId,
+		fare = fare,
+		startedAt = now,
+		stageStartedAt = now,
+		stageStartPos = pos,
+		marker = createMarker(player.UserId, pickup.position, false, pickup.nameEn, pickup.nameHi),
+	}
+	missions[player.UserId] = mission
+	syncJobState(player)
+	EconomyService.notifyToast(
+		player,
+		"info",
+		string.format("New Fare: ₹%d — head to %s", fare, pickup.nameEn),
+		string.format("नई सवारी: ₹%d — %s जाएं", fare, pickup.nameHi)
+	)
+	return true
+end
+
+function TaxiJobService.cancelJob(player: Player)
+	local mission = missions[player.UserId]
+	if not mission then
+		return
+	end
+	destroyMarker(mission)
+	missions[player.UserId] = nil
+	syncJobState(player)
+	EconomyService.notifyToast(player, "info", "Fare cancelled.", "सवारी रद्द कर दी गई।")
+end
+
+local function isTravelTimePlausible(startPos: Vector3, currentPos: Vector3, elapsedSec: number): boolean
+	if elapsedSec &lt; Config.Job.minStepDurationSec then
+		return false
+	end
+	local horizontalDist = Vector3.new(currentPos.X - startPos.X, 0, currentPos.Z - startPos.Z).Magnitude
+	local maxPossible = elapsedSec * Config.Job.maxReasonableSpeedStudsPerSec + Config.Job.checkpointRadius
+	return horizontalDist &lt;= maxPossible
+end
+
+function TaxiJobService.tryAdvanceStep(player: Player): boolean
+	local mission = missions[player.UserId]
+	if not mission then
+		return false
+	end
+	local pos = getPlayerPosition(player)
+	if not pos then
+		return false
+	end
+
+	local targetLoc = if mission.stage == "pickup"
+		then BhopalLocations.getById(mission.pickupId)
+		else BhopalLocations.getById(mission.dropoffId)
+	if not targetLoc then
+		return false
+	end
+
+	local dist = Vector3.new(pos.X - targetLoc.position.X, 0, pos.Z - targetLoc.position.Z).Magnitude
+	if dist &gt; Config.Job.checkpointRadius then
+		return false
+	end
+
+	local elapsed = os.clock() - mission.stageStartedAt
+	if not isTravelTimePlausible(mission.stageStartPos, pos, elapsed) then
+		warn(string.format("[TaxiJobService] Rejected implausible travel time for %s (elapsed=%.2fs)", player.Name, elapsed))
+		EconomyService.notifyToast(player, "warning", "Drive normally to reach the checkpoint.", "कृपया सामान्य रूप से ड्राइव करें।")
+		return false
+	end
+
+	if mission.stage == "pickup" then
+		local dropoff = BhopalLocations.getById(mission.dropoffId)
+		if not dropoff then
+			return false
+		end
+		destroyMarker(mission)
+		mission.stage = "dropoff"
+		mission.stageStartedAt = os.clock()
+		mission.stageStartPos = pos
+		mission.marker = createMarker(player.UserId, dropoff.position, true, dropoff.nameEn, dropoff.nameHi)
+		syncJobState(player)
+		EconomyService.notifyToast(
+			player,
+			"success",
+			string.format("Passenger onboard! Drop at %s", dropoff.nameEn),
+			string.format("यात्री बैठ गए! %s पर छोड़ें", dropoff.nameHi)
+		)
+		return true
+	end
+
+	-- Stage == "dropoff": complete mission and pay out on server
+	local fare = mission.fare
+	local xpGain = Config.Job.xpRewardBase + math.floor(fare / 10)
+	destroyMarker(mission)
+	missions[player.UserId] = nil
+	lastCompletedAt[player.UserId] = os.clock()
+
+	EconomyService.awardRideCompletion(player, fare, xpGain)
+	syncJobState(player)
+	EconomyService.notifyToast(
+		player,
+		"success",
+		string.format("Fare complete! Earned ₹%d (+%d XP)", fare, xpGain),
+		string.format("सवारी पूरी! ₹%d मिले (+%d XP)", fare, xpGain)
+	)
+	return true
+end
+
+function TaxiJobService.clearPlayer(player: Player)
+	local mission = missions[player.UserId]
+	destroyMarker(mission)
+	missions[player.UserId] = nil
+	lastCompletedAt[player.UserId] = nil
+end
+
+function TaxiJobService.syncIdle(player: Player)
+	syncJobState(player)
+end
+
+function TaxiJobService.init()
+	getMarkersFolder()
+
+	local startRemote = RemoteRegistry.getEvent(RemoteNames.RequestStartJob)
+	startRemote.OnServerEvent:Connect(function(player: Player, jobType: any)
+		if not SecurityGuard.checkRateLimit(player, RemoteNames.RequestStartJob) then
+			return
+		end
+		if not SecurityGuard.isValidNonEmptyString(jobType, 32) then
+			return
+		end
+		TaxiJobService.startJob(player, jobType)
+	end)
+
+	local cancelRemote = RemoteRegistry.getEvent(RemoteNames.RequestCancelJob)
+	cancelRemote.OnServerEvent:Connect(function(player: Player)
+		if not SecurityGuard.checkRateLimit(player, RemoteNames.RequestCancelJob) then
+			return
+		end
+		TaxiJobService.cancelJob(player)
+	end)
+
+	local claimRemote = RemoteRegistry.getEvent(RemoteNames.RequestClaimStep)
+	claimRemote.OnServerEvent:Connect(function(player: Player)
+		if not SecurityGuard.checkRateLimit(player, RemoteNames.RequestClaimStep) then
+			return
+		end
+		TaxiJobService.tryAdvanceStep(player)
+	end)
+
+	-- Gentle server-side proximity heartbeat so players complete pickups/drop-offs smoothly on drive-in
+	task.spawn(function()
+		while true do
+			task.wait(0.4)
+			for userId, mission in missions do
+				if mission then
+					local player = game:GetService("Players"):GetPlayerByUserId(userId)
+					if player then
+						TaxiJobService.tryAdvanceStep(player)
+					end
+				end
+			end
+		end
+	end)
+end
+
+return TaxiJobService
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX000019">
+          <Properties>
+            <string name="Name">VehicleService</string>
+            <ProtectedString name="Source">--!strict
+-- Server-owned vehicle factory and ownership manager.
+-- Builds the iconic yellow-green Bhopal Auto-Rickshaw procedurally with VehicleSeat
+-- so no unverified third-party Toolbox scripts are ever required.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local RemoteNames = require(Shared:WaitForChild("RemoteNames"))
+
+local EconomyService = require(script.Parent.EconomyService)
+local SecurityGuard = require(script.Parent.SecurityGuard)
+local RemoteRegistry = require(script.Parent.RemoteRegistry)
+
+local VehicleService = {}
+
+local activeVehicles: { [number]: Model } = {}
+local vehiclesFolder: Folder? = nil
+
+local function getVehiclesFolder(): Folder
+	if vehiclesFolder and vehiclesFolder.Parent then
+		return vehiclesFolder
+	end
+	local existing = workspace:FindFirstChild("Vehicles")
+	if existing and existing:IsA("Folder") then
+		vehiclesFolder = existing
+		return existing
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Vehicles"
+	folder.Parent = workspace
+	vehiclesFolder = folder
+	return folder
+end
+
+local function makeWeldedPart(
+	parent: Model,
+	primary: BasePart,
+	name: string,
+	size: Vector3,
+	offset: CFrame,
+	color: Color3,
+	material: Enum.Material?,
+	canCollide: boolean?
+): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.Color = color
+	part.Material = material or Enum.Material.SmoothPlastic
+	part.CanCollide = if canCollide == nil then true else canCollide
+	part.CFrame = primary.CFrame * offset
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = primary
+	weld.Part1 = part
+	weld.Parent = part
+	return part
+end
+
+local function makeWheel(
+	chassis: BasePart,
+	parent: Model,
+	name: string,
+	offset: Vector3,
+	radius: number,
+	width: number
+): Part
+	local wheel = Instance.new("Part")
+	wheel.Name = name
+	wheel.Shape = Enum.PartType.Cylinder
+	wheel.Size = Vector3.new(width, radius * 2, radius * 2)
+	wheel.Color = Color3.fromRGB(28, 30, 34)
+	wheel.Material = Enum.Material.Rubber
+	wheel.CanCollide = true
+	wheel.CFrame = chassis.CFrame * CFrame.new(offset) * CFrame.Angles(0, 0, math.rad(90))
+	wheel.Parent = parent
+
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = chassis
+	weld.Part1 = wheel
+	weld.Parent = wheel
+	return wheel
+end
+
+local function buildAutoRickshaw(ownerUserId: number, spawnCFrame: CFrame): Model
+	local spec = Config.Vehicles.auto_rickshaw_starter
+	local model = Instance.new("Model")
+	model.Name = string.format("AutoRickshaw_%d", ownerUserId)
+	model:SetAttribute("OwnerUserId", ownerUserId)
+	model:SetAttribute("VehicleId", spec.id)
+
+	-- Yellow-green Bhopal auto-rickshaw palette
+	local green = Color3.fromRGB(20, 128, 62)
+	local yellow = Color3.fromRGB(245, 194, 24)
+	local darkTrim = Color3.fromRGB(30, 34, 40)
+	local glass = Color3.fromRGB(165, 215, 240)
+
+	-- Primary chassis base
+	local chassis = Instance.new("Part")
+	chassis.Name = "Chassis"
+	chassis.Size = Vector3.new(5.6, 0.9, 9.2)
+	chassis.Color = green
+	chassis.Material = Enum.Material.Metal
+	chassis.CFrame = spawnCFrame
+	chassis.TopSurface = Enum.SurfaceType.Smooth
+	chassis.BottomSurface = Enum.SurfaceType.Smooth
+	chassis.Parent = model
+	model.PrimaryPart = chassis
+
+	-- Lower body &amp; front nose
+	makeWeldedPart(model, chassis, "FrontNose", Vector3.new(4.4, 2.2, 2.4), CFrame.new(0, 1.3, -3.2), green, Enum.Material.Metal, true)
+	makeWeldedPart(model, chassis, "FrontStripe", Vector3.new(4.5, 0.55, 2.48), CFrame.new(0, 1.1, -3.2), yellow, Enum.Material.SmoothPlastic, false)
+	makeWeldedPart(model, chassis, "RearSideL", Vector3.new(0.4, 2.0, 4.4), CFrame.new(-2.55, 1.25, 1.6), green, Enum.Material.Metal, true)
+	makeWeldedPart(model, chassis, "RearSideR", Vector3.new(0.4, 2.0, 4.4), CFrame.new(2.55, 1.25, 1.6), green, Enum.Material.Metal, true)
+	makeWeldedPart(model, chassis, "RearPanel", Vector3.new(5.5, 2.4, 0.5), CFrame.new(0, 1.45, 4.1), green, Enum.Material.Metal, true)
+	makeWeldedPart(model, chassis, "RearBand", Vector3.new(5.58, 0.55, 0.56), CFrame.new(0, 1.5, 4.1), yellow, Enum.Material.SmoothPlastic, false)
+
+	-- Windshield &amp; canopy roof
+	local wind = makeWeldedPart(model, chassis, "Windshield", Vector3.new(4.2, 2.0, 0.25), CFrame.new(0, 3.2, -2.2), glass, Enum.Material.Glass, false)
+	wind.Transparency = 0.45
+	makeWeldedPart(model, chassis, "Roof", Vector3.new(5.4, 0.45, 7.6), CFrame.new(0, 4.65, 0.6), yellow, Enum.Material.Fabric, false)
+	makeWeldedPart(model, chassis, "PillarFL", Vector3.new(0.28, 2.4, 0.28), CFrame.new(-2.1, 3.3, -2.1), darkTrim, Enum.Material.Metal, false)
+	makeWeldedPart(model, chassis, "PillarFR", Vector3.new(0.28, 2.4, 0.28), CFrame.new(2.1, 3.3, -2.1), darkTrim, Enum.Material.Metal, false)
+	makeWeldedPart(model, chassis, "PillarRL", Vector3.new(0.28, 2.4, 0.28), CFrame.new(-2.45, 3.3, 4.0), darkTrim, Enum.Material.Metal, false)
+	makeWeldedPart(model, chassis, "PillarRR", Vector3.new(0.28, 2.4, 0.28), CFrame.new(2.45, 3.3, 4.0), darkTrim, Enum.Material.Metal, false)
+
+	-- Headlight &amp; taillights
+	local headlight = makeWeldedPart(model, chassis, "Headlight", Vector3.new(0.9, 0.7, 0.3), CFrame.new(0, 1.65, -4.45), Color3.fromRGB(255, 245, 190), Enum.Material.Neon, false)
+	local hlLight = Instance.new("SpotLight")
+	hlLight.Brightness = 1.6
+	hlLight.Range = 36
+	hlLight.Angle = 55
+	hlLight.Face = Enum.NormalId.Front
+	hlLight.Parent = headlight
+
+	makeWeldedPart(model, chassis, "TailLightL", Vector3.new(0.7, 0.4, 0.2), CFrame.new(-1.8, 1.4, 4.4), Color3.fromRGB(230, 50, 40), Enum.Material.Neon, false)
+	makeWeldedPart(model, chassis, "TailLightR", Vector3.new(0.7, 0.4, 0.2), CFrame.new(1.8, 1.4, 4.4), Color3.fromRGB(230, 50, 40), Enum.Material.Neon, false)
+
+	-- Bilingual roof sign
+	local signBoard = makeWeldedPart(model, chassis, "RoofSign", Vector3.new(2.6, 0.55, 0.35), CFrame.new(0, 5.1, -1.6), Color3.fromRGB(20, 24, 30), Enum.Material.SmoothPlastic, false)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.Parent = signBoard
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = "AUTO • ऑटो"
+	label.TextColor3 = yellow
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.Parent = gui
+
+	-- 3 wheels (front single + rear dual)
+	makeWheel(chassis, model, "WheelFront", Vector3.new(0, -0.75, -3.5), 1.0, 0.7)
+	makeWheel(chassis, model, "WheelRearL", Vector3.new(-2.45, -0.75, 2.5), 1.05, 0.75)
+	makeWheel(chassis, model, "WheelRearR", Vector3.new(2.45, -0.75, 2.5), 1.05, 0.75)
+
+	-- Driver VehicleSeat
+	local driveSeat = Instance.new("VehicleSeat")
+	driveSeat.Name = "DriverSeat"
+	driveSeat.Size = Vector3.new(2.0, 0.6, 2.0)
+	driveSeat.Color = Color3.fromRGB(55, 42, 34)
+	driveSeat.Material = Enum.Material.Fabric
+	driveSeat.MaxSpeed = spec.maxSpeed
+	driveSeat.Torque = spec.torque
+	driveSeat.TurnSpeed = spec.turnSpeed
+	driveSeat.CFrame = spawnCFrame * CFrame.new(0, 1.05, -0.8)
+	driveSeat.Parent = model
+
+	local seatWeld = Instance.new("WeldConstraint")
+	seatWeld.Part0 = chassis
+	seatWeld.Part1 = driveSeat
+	seatWeld.Parent = driveSeat
+
+	-- Rear passenger seats (visual + multiplayer roleplay)
+	local passL = Instance.new("Seat")
+	passL.Name = "PassengerSeatL"
+	passL.Size = Vector3.new(1.8, 0.6, 1.8)
+	passL.Color = Color3.fromRGB(70, 50, 38)
+	passL.CFrame = spawnCFrame * CFrame.new(-1.1, 1.05, 2.0)
+	passL.Parent = model
+	local wl = Instance.new("WeldConstraint")
+	wl.Part0 = chassis
+	wl.Part1 = passL
+	wl.Parent = passL
+
+	local passR = Instance.new("Seat")
+	passR.Name = "PassengerSeatR"
+	passR.Size = Vector3.new(1.8, 0.6, 1.8)
+	passR.Color = Color3.fromRGB(70, 50, 38)
+	passR.CFrame = spawnCFrame * CFrame.new(1.1, 1.05, 2.0)
+	passR.Parent = model
+	local wr = Instance.new("WeldConstraint")
+	wr.Part0 = chassis
+	wr.Part1 = passR
+	wr.Parent = passR
+
+	-- Horn sound (optional assetId left blank until user chooses licensed audio)
+	local horn = Instance.new("Sound")
+	horn.Name = "HornSound"
+	horn.Volume = 0.5
+	horn.Parent = chassis
+
+	model.Parent = getVehiclesFolder()
+	return model
+end
+
+function VehicleService.spawnVehicleForPlayer(player: Player, vehicleId: string, spawnCFrame: CFrame?): Model?
+	if not SecurityGuard.isValidNonEmptyString(vehicleId, 64) then
+		return nil
+	end
+	if not Config.Vehicles[vehicleId] then
+		EconomyService.notifyToast(player, "error", "Unknown vehicle.", "अज्ञात वाहन।")
+		return nil
+	end
+	if not EconomyService.ownsVehicle(player, vehicleId) then
+		EconomyService.notifyToast(player, "error", "You do not own this vehicle.", "यह वाहन आपके पास नहीं है।")
+		return nil
+	end
+
+	VehicleService.removePlayerVehicle(player)
+
+	local targetCFrame = spawnCFrame
+	if not targetCFrame then
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp and hrp:IsA("BasePart") then
+			targetCFrame = hrp.CFrame * CFrame.new(10, 1.5, 0)
+		else
+			targetCFrame = CFrame.new(Config.World.StarterVehicleSpawn)
+		end
+	end
+
+	local vehicle = buildAutoRickshaw(player.UserId, targetCFrame)
+	activeVehicles[player.UserId] = vehicle
+	return vehicle
+end
+
+function VehicleService.getActiveVehicle(player: Player): Model?
+	local model = activeVehicles[player.UserId]
+	if model and model.Parent then
+		return model
+	end
+	return nil
+end
+
+function VehicleService.removePlayerVehicle(player: Player)
+	local existing = activeVehicles[player.UserId]
+	if existing and existing.Parent then
+		existing:Destroy()
+	end
+	activeVehicles[player.UserId] = nil
+end
+
+function VehicleService.init()
+	getVehiclesFolder()
+
+	local spawnRemote = RemoteRegistry.getEvent(RemoteNames.RequestSpawnVehicle)
+	spawnRemote.OnServerEvent:Connect(function(player: Player, vehicleId: any)
+		if not SecurityGuard.checkRateLimit(player, RemoteNames.RequestSpawnVehicle) then
+			EconomyService.notifyToast(player, "warning", "Please wait before spawning again.", "कृपया कुछ सेकंड प्रतीक्षा करें।")
+			return
+		end
+		if not SecurityGuard.isValidNonEmptyString(vehicleId, 64) then
+			return
+		end
+		local spawned = VehicleService.spawnVehicleForPlayer(player, vehicleId)
+		if spawned then
+			EconomyService.notifyToast(player, "info", "Auto-Rickshaw ready!", "आपका ऑटो-रिक्शा तैयार है!")
+		end
+	end)
+
+	local honkRemote = RemoteRegistry.getEvent(RemoteNames.RequestHonk)
+	honkRemote.OnServerEvent:Connect(function(player: Player)
+		if not SecurityGuard.checkRateLimit(player, RemoteNames.RequestHonk) then
+			return
+		end
+		local model = VehicleService.getActiveVehicle(player)
+		if not model then
+			return
+		end
+		local chassis = model.PrimaryPart
+		local horn = chassis and chassis:FindFirstChild("HornSound")
+		if horn and horn:IsA("Sound") and horn.SoundId ~= "" then
+			horn:Play()
+		end
+	end)
+end
+
+return VehicleService
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX000020">
+          <Properties>
+            <string name="Name">WorldBuilder</string>
+            <ProtectedString name="Source">--!strict
+-- Procedural world builder for Slice 1: Bhopal Upper Lake (Bhojtal), VIP Road,
+-- Boat Club Promenade, Shyamla Hills Viewpoint, and bilingual Hindi/English signage.
+-- © OpenStreetMap contributors (ODbL 1.0) for geographic inspiration &amp; coordinates.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+
+local WorldBuilder = {}
+
+local function makePart(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	material: Enum.Material?,
+	canCollide: boolean?,
+	castShadow: boolean?
+): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.CFrame = cframe
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Anchored = true
+	p.CanCollide = if canCollide == nil then true else canCollide
+	p.CastShadow = if castShadow == nil then false else castShadow
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+local function makeBilingualSign(parent: Instance, pos: Vector3, yawDeg: number, textEn: string, textHi: string, boardColor: Color3?)
+	local post = makePart(parent, "SignPost", Vector3.new(0.45, 9, 0.45), CFrame.new(pos + Vector3.new(0, 4.5, 0)), Color3.fromRGB(70, 76, 84), Enum.Material.Metal, false, false)
+	post.CanQuery = false
+
+	local board = makePart(
+		parent,
+		"SignBoard_" .. textEn,
+		Vector3.new(11, 3.4, 0.35),
+		CFrame.new(pos + Vector3.new(0, 9.2, 0)) * CFrame.Angles(0, math.rad(yawDeg), 0),
+		boardColor or Color3.fromRGB(16, 88, 52),
+		Enum.Material.SmoothPlastic,
+		false,
+		false
+	)
+	board.CanQuery = false
+
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.SizingMode = Enum.SizingMode.PixelsPerStud
+		gui.PixelsPerStud = 35
+		gui.Parent = board
+
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(0.94, 0.88)
+		label.Position = UDim2.fromScale(0.03, 0.06)
+		label.BackgroundTransparency = 1
+		label.TextColor3 = Color3.fromRGB(250, 252, 255)
+		label.Font = Enum.Font.GothamBold
+		label.TextScaled = true
+		label.Text = string.format("%s\n%s", textEn, textHi)
+		label.Parent = gui
+	end
+end
+
+local function makeStreetLight(parent: Instance, pos: Vector3)
+	local pole = makePart(parent, "LightPole", Vector3.new(0.4, 15, 0.4), CFrame.new(pos + Vector3.new(0, 7.5, 0)), Color3.fromRGB(48, 54, 62), Enum.Material.Metal, false, false)
+	pole.CanQuery = false
+	local lamp = makePart(parent, "LampHead", Vector3.new(1.4, 0.5, 1.4), CFrame.new(pos + Vector3.new(0, 15.1, 0)), Color3.fromRGB(255, 232, 175), Enum.Material.Neon, false, false)
+	lamp.CanQuery = false
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 214, 145)
+	light.Brightness = 0.8
+	light.Range = 28
+	light.Shadows = false
+	light.Parent = lamp
+end
+
+local function makeRoadSegment(parent: Instance, name: string, center: Vector3, length: number, width: number, alongX: boolean)
+	local size = if alongX then Vector3.new(length, 1.0, width) else Vector3.new(width, 1.0, length)
+	local road = makePart(parent, name, size, CFrame.new(center), Color3.fromRGB(48, 52, 58), Enum.Material.Asphalt, true, false)
+
+	-- Center dashed lane marking
+	local dashLen = 10
+	local dashGap = 14
+	local step = dashLen + dashGap
+	local count = math.floor(length / step)
+	local startOffset = -length / 2 + dashLen
+	for i = 0, count - 1 do
+		local d = startOffset + i * step
+		if d &gt; length / 2 - dashLen then
+			break
+		end
+		local dashPos = if alongX then center + Vector3.new(d, 0.52, 0) else center + Vector3.new(0, 0.52, d)
+		local dashSize = if alongX then Vector3.new(dashLen, 0.08, 0.6) else Vector3.new(0.6, 0.08, dashLen)
+		local dash = makePart(parent, "LaneDash", dashSize, CFrame.new(dashPos), Color3.fromRGB(240, 240, 232), Enum.Material.SmoothPlastic, false, false)
+		dash.CanQuery = false
+	end
+
+	-- Footpaths &amp; painted Indian curbs
+	local fpWidth = Config.World.FootpathWidth
+	for _, side in { -1, 1 } do
+		local offset = side * (width / 2 + fpWidth / 2)
+		local fpPos = if alongX then center + Vector3.new(0, 0.35, offset) else center + Vector3.new(offset, 0.35, 0)
+		local fpSize = if alongX then Vector3.new(length, 1.2, fpWidth) else Vector3.new(fpWidth, 1.2, length)
+		makePart(parent, "Footpath", fpSize, CFrame.new(fpPos), Color3.fromRGB(168, 162, 152), Enum.Material.Concrete, true, false)
+
+		local curbOffset = side * (width / 2 + 0.3)
+		local curbPos = if alongX then center + Vector3.new(0, 0.72, curbOffset) else center + Vector3.new(curbOffset, 0.72, 0)
+		local curbSize = if alongX then Vector3.new(length, 0.45, 0.6) else Vector3.new(0.6, 0.45, length)
+		makePart(parent, "Curb", curbSize, CFrame.new(curbPos), Color3.fromRGB(235, 235, 230), Enum.Material.Concrete, false, false)
+	end
+
+	return road
+end
+
+local function makeStylizedBuilding(parent: Instance, name: string, center: Vector3, size: Vector3, color: Color3)
+	local body = makePart(parent, name, size, CFrame.new(center + Vector3.new(0, size.Y / 2, 0)), color, Enum.Material.Concrete, true, true)
+	-- Roof parapet trim for warm Bhopal silhouette
+	makePart(parent, name .. "_Trim", Vector3.new(size.X + 0.8, 1.2, size.Z + 0.8), CFrame.new(center + Vector3.new(0, size.Y + 0.6, 0)), Color3.fromRGB(185, 118, 72), Enum.Material.Concrete, false, false)
+	return body
+end
+
+function WorldBuilder.build()
+	local existing = workspace:FindFirstChild("BhopalSlice1World")
+	if existing then
+		return
+	end
+
+	local root = Instance.new("Folder")
+	root.Name = "BhopalSlice1World"
+
+	local roadY = Config.World.RoadY
+	local waterY = Config.World.WaterY
+	local rw = Config.World.RoadWidth
+
+	-- Base ground slab (south/land side) &amp; Upper Lake water plane (north side: -Z)
+	makePart(root, "CityGround", Vector3.new(900, 2, 420), CFrame.new(0, -0.5, 200), Color3.fromRGB(118, 146, 92), Enum.Material.Grass, true, false)
+
+	local upperLake = makePart(
+		root,
+		"UpperLake_Bhojtal",
+		Vector3.new(1200, 1.5, 560),
+		CFrame.new(0, waterY, -285),
+		Color3.fromRGB(26, 112, 165),
+		Enum.Material.Glass,
+		true,
+		false
+	)
+	upperLake.Transparency = 0.28
+
+	-- Lakefront embankment wall along VIP Road
+	makePart(root, "LakeEmbankment", Vector3.new(620, 3.2, 4), CFrame.new(0, 1.5, -2.5), Color3.fromRGB(218, 206, 186), Enum.Material.Sandstone, true, true)
+
+	-- Drivable Loop Road Network:
+	-- 1. VIP Road (North, lakeside, east-west)
+	makeRoadSegment(root, "VIPRoad_North", Vector3.new(0, roadY, 18), 460, rw, true)
+	-- 2. Shyamla Hills Connector (South, east-west)
+	makeRoadSegment(root, "ShyamlaHillsRoad_South", Vector3.new(0, roadY, 175), 460, rw, true)
+	-- 3. West Link (Sunset Point &lt;-&gt; Lower Lake Gate)
+	makeRoadSegment(root, "WestConnector", Vector3.new(-210, roadY, 96.5), 185, rw, false)
+	-- 4. Center Link (Boat Club &lt;-&gt; Lake View Chowk)
+	makeRoadSegment(root, "CenterConnector", Vector3.new(0, roadY, 96.5), 185, rw, false)
+	-- 5. East Link (Heritage Gate &lt;-&gt; Shyamla Hills Viewpoint)
+	makeRoadSegment(root, "EastConnector", Vector3.new(210, roadY, 96.5), 185, rw, false)
+
+	-- Boat Club Pier extending over Upper Lake
+	makePart(root, "BoatClubPier", Vector3.new(34, 1.4, 52), CFrame.new(-16, 1.2, -30), Color3.fromRGB(168, 132, 92), Enum.Material.WoodPlanks, true, true)
+	makeStylizedBuilding(root, "BoatClubPavilion", Vector3.new(-42, 0.5, 58), Vector3.new(34, 14, 22), Color3.fromRGB(238, 225, 204))
+
+	-- Shyamla Hills &amp; Lake View Chowk stylized Bhopal blocks
+	makeStylizedBuilding(root, "ShyamlaBlock_1", Vector3.new(130, 0.5, 86), Vector3.new(44, 22, 34), Color3.fromRGB(232, 212, 188))
+	makeStylizedBuilding(root, "ShyamlaBlock_2", Vector3.new(64, 0.5, 118), Vector3.new(38, 16, 30), Color3.fromRGB(224, 198, 172))
+	makeStylizedBuilding(root, "LakeViewBlock_1", Vector3.new(-92, 0.5, 96), Vector3.new(42, 18, 36), Color3.fromRGB(235, 220, 198))
+	makeStylizedBuilding(root, "LakeViewBlock_2", Vector3.new(-148, 0.5, 122), Vector3.new(34, 24, 30), Color3.fromRGB(218, 188, 162))
+	makeStylizedBuilding(root, "SouthTerrace_1", Vector3.new(105, 0.5, 232), Vector3.new(64, 18, 34), Color3.fromRGB(236, 226, 210))
+	makeStylizedBuilding(root, "SouthTerrace_2", Vector3.new(-105, 0.5, 232), Vector3.new(58, 20, 32), Color3.fromRGB(226, 208, 186))
+
+	-- VIP Road Heritage Arch (East entrance landmark)
+	makePart(root, "ArchPillarL", Vector3.new(4, 22, 4), CFrame.new(210, 11, 0), Color3.fromRGB(224, 196, 152), Enum.Material.Sandstone, true, true)
+	makePart(root, "ArchPillarR", Vector3.new(4, 22, 4), CFrame.new(210, 11, 36), Color3.fromRGB(224, 196, 152), Enum.Material.Sandstone, true, true)
+	makePart(root, "ArchTop", Vector3.new(5, 4.5, 42), CFrame.new(210, 23, 18), Color3.fromRGB(214, 178, 128), Enum.Material.Sandstone, true, true)
+
+	-- Streetlights along VIP Road lakefront
+	for x = -200, 200, 50 do
+		makeStreetLight(root, Vector3.new(x, 0.8, 1))
+	end
+
+	-- Bilingual Hindi + English signage
+	makeBilingualSign(root, Vector3.new(-16, 1.0, 4), 0, "Boat Club • Upper Lake", "बोट क्लब • बड़ा तालाब", Color3.fromRGB(18, 86, 134))
+	makeBilingualSign(root, Vector3.new(-210, 1.0, 0), 0, "VIP Road Sunset Point", "वीआईपी रोड सूर्यास्त पॉइंट", Color3.fromRGB(16, 88, 52))
+	makeBilingualSign(root, Vector3.new(200, 1.0, 0), 0, "VIP Road Heritage Gate", "वीआईपी रोड द्वार", Color3.fromRGB(16, 88, 52))
+	makeBilingualSign(root, Vector3.new(210, 1.0, 195), 180, "Shyamla Hills Viewpoint", "श्यामला हिल्स व्यूपॉइंट", Color3.fromRGB(16, 88, 52))
+	makeBilingualSign(root, Vector3.new(0, 1.0, 195), 180, "Lake View Chowk", "लेक व्यू चौक", Color3.fromRGB(16, 88, 52))
+	makeBilingualSign(root, Vector3.new(-210, 1.0, 195), 180, "Lower Lake Gate", "छोटा तालाब पुल", Color3.fromRGB(18, 86, 134))
+
+	-- SpawnLocation at Boat Club Promenade facing Upper Lake &amp; starter auto-rickshaw
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "BoatClubSpawn"
+	spawn.Size = Vector3.new(12, 1, 12)
+	spawn.CFrame = CFrame.new(Config.World.SpawnPosition - Vector3.new(0, 2.5, 0))
+	spawn.Anchored = true
+	spawn.Neutral = true
+	spawn.Transparency = 0.25
+	spawn.Color = Color3.fromRGB(245, 158, 11)
+	spawn.Material = Enum.Material.SmoothPlastic
+	spawn.Parent = root
+
+	root.Parent = workspace
+end
+
+return WorldBuilder
+</ProtectedString>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="RBX000021">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="RBX000022">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="Folder" referent="RBX000023">
+        <Properties>
+          <string name="Name">Client</string>
+        </Properties>
+        <Item class="Folder" referent="RBX000024">
+          <Properties>
+            <string name="Name">Controllers</string>
+          </Properties>
+          <Item class="ModuleScript" referent="RBX000025">
+            <Properties>
+              <string name="Name">GpsController</string>
+              <ProtectedString name="Source">--!strict
+-- Basic GPS compass &amp; directional waypoint HUD for Bhopal City Simulator (Slice 1).
+-- Points toward active taxi pickup/drop-off or back to Boat Club Promenade.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Types = require(Shared:WaitForChild("Types"))
+
+local GpsController = {}
+
+local player = Players.LocalPlayer
+local gpsFrame: Frame? = nil
+local arrowLabel: TextLabel? = nil
+local titleLabel: TextLabel? = nil
+local distLabel: TextLabel? = nil
+
+local targetPos: Vector3? = Config.World.StarterVehicleSpawn
+local targetTitle = "Auto-Rickshaw • Boat Club"
+local targetAccent = Color3.fromRGB(56, 189, 248)
+
+function GpsController.setJobTarget(snapshot: Types.JobStateSnapshot)
+	if snapshot.status == "pickup" and snapshot.targetPosition then
+		targetPos = snapshot.targetPosition
+		targetTitle = string.format("PICKUP • %s", snapshot.pickupNameEn or "Stop")
+		targetAccent = Color3.fromRGB(245, 158, 11)
+	elseif snapshot.status == "dropoff" and snapshot.targetPosition then
+		targetPos = snapshot.targetPosition
+		targetTitle = string.format("DROP-OFF • %s", snapshot.dropoffNameEn or "Stop")
+		targetAccent = Color3.fromRGB(16, 185, 129)
+	else
+		targetPos = Config.World.StarterVehicleSpawn
+		targetTitle = "Boat Club • Upper Lake"
+		targetAccent = Color3.fromRGB(56, 189, 248)
+	end
+
+	if titleLabel then
+		titleLabel.Text = targetTitle
+	end
+	if arrowLabel then
+		arrowLabel.TextColor3 = targetAccent
+	end
+end
+
+function GpsController.init()
+	if gpsFrame then
+		return
+	end
+
+	local playerGui = player:WaitForChild("PlayerGui")
+	local gui = playerGui:FindFirstChild("BhopalHud")
+	if not gui then
+		gui = Instance.new("ScreenGui")
+		gui.Name = "BhopalHud"
+		gui.ResetOnSpawn = false
+		gui.Parent = playerGui
+	end
+
+	local frame = Instance.new("Frame")
+	frame.Name = "GpsCompass"
+	frame.AnchorPoint = Vector2.new(0.5, 0)
+	frame.Size = UDim2.new(0, 260, 0, 56)
+	frame.Position = UDim2.new(0.5, 0, 0, 52)
+	frame.BackgroundColor3 = Color3.fromRGB(18, 24, 32)
+	frame.BackgroundTransparency = 0.16
+	frame.Parent = gui
+	gpsFrame = frame
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = frame
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(46, 58, 74)
+	stroke.Thickness = 1
+	stroke.Parent = frame
+
+	local arrow = Instance.new("TextLabel")
+	arrow.Name = "Arrow"
+	arrow.Size = UDim2.new(0, 42, 0, 42)
+	arrow.Position = UDim2.new(0, 8, 0.5, -21)
+	arrow.BackgroundTransparency = 1
+	arrow.Font = Enum.Font.GothamBold
+	arrow.TextSize = 28
+	arrow.TextColor3 = targetAccent
+	arrow.Text = "▲"
+	arrow.Parent = frame
+	arrowLabel = arrow
+
+	local title = Instance.new("TextLabel")
+	title.Name = "TargetTitle"
+	title.Size = UDim2.new(1, -64, 0, 22)
+	title.Position = UDim2.new(0, 54, 0, 8)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 13
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	title.TextColor3 = Color3.fromRGB(245, 247, 250)
+	title.Text = targetTitle
+	title.Parent = frame
+	titleLabel = title
+
+	local dist = Instance.new("TextLabel")
+	dist.Name = "Distance"
+	dist.Size = UDim2.new(1, -64, 0, 18)
+	dist.Position = UDim2.new(0, 54, 0, 30)
+	dist.BackgroundTransparency = 1
+	dist.Font = Enum.Font.GothamMedium
+	dist.TextSize = 12
+	dist.TextXAlignment = Enum.TextXAlignment.Left
+	dist.TextColor3 = Color3.fromRGB(184, 196, 212)
+	dist.Text = "0 m"
+	dist.Parent = frame
+	distLabel = dist
+
+	RunService.RenderStepped:Connect(function()
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local cam = workspace.CurrentCamera
+		if not hrp or not hrp:IsA("BasePart") or not cam or not targetPos or not arrowLabel or not distLabel then
+			return
+		end
+
+		local toTarget = Vector3.new(targetPos.X - hrp.Position.X, 0, targetPos.Z - hrp.Position.Z)
+		local distanceStuds = toTarget.Magnitude
+		local meters = math.floor(distanceStuds * 2 + 0.5)
+		distLabel.Text = string.format("%d m", meters)
+
+		if distanceStuds &gt; 1 then
+			local dir = toTarget.Unit
+			local look = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+			if look.Magnitude &gt; 0.01 then
+				look = look.Unit
+				local right = Vector3.new(-look.Z, 0, look.X)
+				local dotF = look:Dot(dir)
+				local dotR = right:Dot(dir)
+				local angleDeg = math.deg(math.atan2(dotR, dotF))
+				arrowLabel.Rotation = angleDeg
+			end
+		end
+	end)
+end
+
+return GpsController
+</ProtectedString>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="RBX000026">
+            <Properties>
+              <string name="Name">HudController</string>
+              <ProtectedString name="Source">--!strict
+-- Mobile-safe HUD controller: ₹ Rupee wallet, level/rides, Auto-Rickshaw job controls,
+-- bilingual EN/HI notifications, and OSM attribution footer.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local RemoteNames = require(Shared:WaitForChild("RemoteNames"))
+local Types = require(Shared:WaitForChild("Types"))
+
+local HudController = {}
+
+local player = Players.LocalPlayer
+local screenGui: ScreenGui? = nil
+local cashLabel: TextLabel? = nil
+local metaLabel: TextLabel? = nil
+local jobTextLabel: TextLabel? = nil
+local actionButton: TextButton? = nil
+local spawnButton: TextButton? = nil
+local toastFrame: Frame? = nil
+local toastLabel: TextLabel? = nil
+local toastToken = 0
+
+local currentLanguage: Types.LanguageMode = "bilingual"
+local currentJobStage: Types.JobStage = "idle"
+local remotesFolder: Folder? = nil
+
+local function getRemote(name: string): RemoteEvent
+	local folder = remotesFolder or ReplicatedStorage:WaitForChild(RemoteNames.FolderName) :: Folder
+	remotesFolder = folder
+	return folder:WaitForChild(name) :: RemoteEvent
+end
+
+local function formatINR(amount: number): string
+	local s = tostring(math.floor(amount))
+	-- Simple thousands grouping for readable currency
+	local formatted = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	if formatted:sub(1, 1) == "," then
+		formatted = formatted:sub(2)
+	end
+	return "₹" .. formatted
+end
+
+local function formatBilingual(en: string, hi: string): string
+	if currentLanguage == "en" then
+		return en
+	elseif currentLanguage == "hi" then
+		return hi
+	end
+	return en .. "\n" .. hi
+end
+
+local function addCorner(inst: GuiObject, radius: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = inst
+end
+
+local function addStroke(inst: GuiObject, color: Color3)
+	local s = Instance.new("UIStroke")
+	s.Color = color
+	s.Thickness = 1
+	s.Parent = inst
+end
+
+function HudController.showToast(payload: Types.ToastPayload)
+	if not toastFrame or not toastLabel then
+		return
+	end
+	toastToken += 1
+	local myToken = toastToken
+
+	local accent = Color3.fromRGB(56, 189, 248)
+	if payload.kind == "success" then
+		accent = Color3.fromRGB(16, 185, 129)
+	elseif payload.kind == "warning" then
+		accent = Color3.fromRGB(245, 158, 11)
+	elseif payload.kind == "error" then
+		accent = Color3.fromRGB(239, 68, 68)
+	end
+
+	toastLabel.Text = formatBilingual(payload.textEn, payload.textHi)
+	toastLabel.TextColor3 = Color3.fromRGB(245, 247, 250)
+	local stroke = toastFrame:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Color = accent
+	end
+	toastFrame.Visible = true
+
+	task.delay(3.2, function()
+		if toastToken == myToken and toastFrame then
+			toastFrame.Visible = false
+		end
+	end)
+end
+
+function HudController.updateProfile(snapshot: Types.ProfileSnapshot)
+	currentLanguage = snapshot.language
+	if cashLabel then
+		cashLabel.Text = formatINR(snapshot.cash)
+	end
+	if metaLabel then
+		metaLabel.Text = string.format("Lv.%d • %d rides", snapshot.level, snapshot.completedRides)
+	end
+end
+
+function HudController.updateJob(snapshot: Types.JobStateSnapshot)
+	currentJobStage = snapshot.status
+	if not jobTextLabel or not actionButton then
+		return
+	end
+
+	if snapshot.status == "idle" then
+		jobTextLabel.Text = formatBilingual(snapshot.messageEn, snapshot.messageHi)
+		actionButton.Text = formatBilingual("Start Fare", "सवारी लें")
+		actionButton.BackgroundColor3 = Color3.fromRGB(245, 158, 11)
+		actionButton.TextColor3 = Color3.fromRGB(18, 24, 32)
+	elseif snapshot.status == "pickup" then
+		jobTextLabel.Text = string.format(
+			"₹%d • %s",
+			snapshot.estimatedFare,
+			formatBilingual(snapshot.pickupNameEn or "Pickup", snapshot.pickupNameHi or "पिकअप")
+		)
+		actionButton.Text = formatBilingual("Cancel", "रद्द करें")
+		actionButton.BackgroundColor3 = Color3.fromRGB(239, 68, 68)
+		actionButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+	else
+		jobTextLabel.Text = string.format(
+			"₹%d • %s",
+			snapshot.estimatedFare,
+			formatBilingual(snapshot.dropoffNameEn or "Drop-off", snapshot.dropoffNameHi or "गंतव्य")
+		)
+		actionButton.Text = formatBilingual("Cancel", "रद्द करें")
+		actionButton.BackgroundColor3 = Color3.fromRGB(239, 68, 68)
+		actionButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+	end
+end
+
+function HudController.init()
+	if screenGui then
+		return
+	end
+
+	local playerGui = player:WaitForChild("PlayerGui")
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "BhopalHud"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = playerGui
+	screenGui = gui
+
+	local darkBg = Color3.fromRGB(18, 24, 32)
+	local borderCol = Color3.fromRGB(46, 58, 74)
+
+	-- Top-left wallet card (clear of Roblox menu button)
+	local walletCard = Instance.new("Frame")
+	walletCard.Name = "WalletCard"
+	walletCard.Size = UDim2.new(0, 190, 0, 62)
+	walletCard.Position = UDim2.new(0, 16, 0, 56)
+	walletCard.BackgroundColor3 = darkBg
+	walletCard.BackgroundTransparency = 0.16
+	walletCard.Parent = gui
+	addCorner(walletCard, 12)
+	addStroke(walletCard, borderCol)
+
+	local cash = Instance.new("TextLabel")
+	cash.Name = "CashLabel"
+	cash.Size = UDim2.new(1, -20, 0, 32)
+	cash.Position = UDim2.new(0, 10, 0, 6)
+	cash.BackgroundTransparency = 1
+	cash.Font = Enum.Font.GothamBold
+	cash.TextSize = 22
+	cash.TextXAlignment = Enum.TextXAlignment.Left
+	cash.TextColor3 = Color3.fromRGB(245, 194, 24)
+	cash.Text = "₹ ---"
+	cash.Parent = walletCard
+	cashLabel = cash
+
+	local meta = Instance.new("TextLabel")
+	meta.Name = "MetaLabel"
+	meta.Size = UDim2.new(1, -20, 0, 18)
+	meta.Position = UDim2.new(0, 10, 0, 38)
+	meta.BackgroundTransparency = 1
+	meta.Font = Enum.Font.GothamMedium
+	meta.TextSize = 13
+	meta.TextXAlignment = Enum.TextXAlignment.Left
+	meta.TextColor3 = Color3.fromRGB(184, 196, 212)
+	meta.Text = "Lv.1 • 0 rides"
+	meta.Parent = walletCard
+	metaLabel = meta
+
+	-- Bottom-center compact job bar (minimum 44px touch targets, clear of thumbsticks)
+	local jobBar = Instance.new("Frame")
+	jobBar.Name = "JobBar"
+	jobBar.AnchorPoint = Vector2.new(0.5, 1)
+	jobBar.Size = UDim2.new(0, 330, 0, 66)
+	jobBar.Position = UDim2.new(0.5, 0, 1, -18)
+	jobBar.BackgroundColor3 = darkBg
+	jobBar.BackgroundTransparency = 0.16
+	jobBar.Parent = gui
+	addCorner(jobBar, 14)
+	addStroke(jobBar, borderCol)
+
+	local sizeConstraint = Instance.new("UISizeConstraint")
+	sizeConstraint.MinSize = Vector2.new(250, 60)
+	sizeConstraint.MaxSize = Vector2.new(380, 74)
+	sizeConstraint.Parent = jobBar
+
+	local jobText = Instance.new("TextLabel")
+	jobText.Name = "JobText"
+	jobText.Size = UDim2.new(1, -196, 1, -12)
+	jobText.Position = UDim2.new(0, 12, 0, 6)
+	jobText.BackgroundTransparency = 1
+	jobText.Font = Enum.Font.GothamMedium
+	jobText.TextSize = 13
+	jobText.TextWrapped = true
+	jobText.TextXAlignment = Enum.TextXAlignment.Left
+	jobText.TextColor3 = Color3.fromRGB(245, 247, 250)
+	jobText.Text = "Board Auto-Rickshaw\nऑटो-रिक्शा में बैठें"
+	jobText.Parent = jobBar
+	jobTextLabel = jobText
+
+	local spBtn = Instance.new("TextButton")
+	spBtn.Name = "SpawnAutoButton"
+	spBtn.Size = UDim2.new(0, 78, 0, 44)
+	spBtn.Position = UDim2.new(1, -176, 0.5, -22)
+	spBtn.BackgroundColor3 = Color3.fromRGB(46, 58, 74)
+	spBtn.Font = Enum.Font.GothamBold
+	spBtn.TextSize = 12
+	spBtn.TextWrapped = true
+	spBtn.TextColor3 = Color3.fromRGB(245, 247, 250)
+	spBtn.Text = "Auto\nऑटो"
+	spBtn.Parent = jobBar
+	addCorner(spBtn, 10)
+	spawnButton = spBtn
+
+	local actBtn = Instance.new("TextButton")
+	actBtn.Name = "JobActionButton"
+	actBtn.Size = UDim2.new(0, 86, 0, 44)
+	actBtn.Position = UDim2.new(1, -92, 0.5, -22)
+	actBtn.BackgroundColor3 = Color3.fromRGB(245, 158, 11)
+	actBtn.Font = Enum.Font.GothamBold
+	actBtn.TextSize = 12
+	actBtn.TextWrapped = true
+	actBtn.TextColor3 = Color3.fromRGB(18, 24, 32)
+	actBtn.Text = "Start Fare\nसवारी लें"
+	actBtn.Parent = jobBar
+	addCorner(actBtn, 10)
+	actionButton = actBtn
+
+	-- Toast banner (top-center)
+	local toast = Instance.new("Frame")
+	toast.Name = "ToastBanner"
+	toast.AnchorPoint = Vector2.new(0.5, 0)
+	toast.Size = UDim2.new(0, 320, 0, 50)
+	toast.Position = UDim2.new(0.5, 0, 0, 116)
+	toast.BackgroundColor3 = darkBg
+	toast.BackgroundTransparency = 0.1
+	toast.Visible = false
+	toast.Parent = gui
+	addCorner(toast, 10)
+	addStroke(toast, Color3.fromRGB(56, 189, 248))
+	toastFrame = toast
+
+	local tLabel = Instance.new("TextLabel")
+	tLabel.Size = UDim2.new(1, -18, 1, -8)
+	tLabel.Position = UDim2.new(0, 9, 0, 4)
+	tLabel.BackgroundTransparency = 1
+	tLabel.Font = Enum.Font.GothamBold
+	tLabel.TextSize = 13
+	tLabel.TextWrapped = true
+	tLabel.TextColor3 = Color3.fromRGB(245, 247, 250)
+	tLabel.Parent = toast
+	toastLabel = tLabel
+
+	-- Subtle OpenStreetMap attribution footer
+	local attrib = Instance.new("TextLabel")
+	attrib.Name = "Attribution"
+	attrib.AnchorPoint = Vector2.new(1, 1)
+	attrib.Size = UDim2.new(0, 260, 0, 16)
+	attrib.Position = UDim2.new(1, -12, 1, -4)
+	attrib.BackgroundTransparency = 1
+	attrib.Font = Enum.Font.Gotham
+	attrib.TextSize = 10
+	attrib.TextXAlignment = Enum.TextXAlignment.Right
+	attrib.TextColor3 = Color3.fromRGB(190, 200, 212)
+	attrib.TextTransparency = 0.35
+	attrib.Text = Config.AttributionText
+	attrib.Parent = gui
+
+	-- Button wiring (client sends intent only; server validates everything)
+	spBtn.Activated:Connect(function()
+		getRemote(RemoteNames.RequestSpawnVehicle):FireServer("auto_rickshaw_starter")
+	end)
+
+	actBtn.Activated:Connect(function()
+		if currentJobStage == "idle" then
+			getRemote(RemoteNames.RequestStartJob):FireServer(Config.Job.typeId)
+		else
+			getRemote(RemoteNames.RequestCancelJob):FireServer()
+		end
+	end)
+end
+
+return HudController
+</ProtectedString>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="RBX000027">
+            <Properties>
+              <string name="Name">VehicleController</string>
+              <ProtectedString name="Source">--!strict
+-- Client vehicle feedback &amp; horn input controller (PC H key + mobile button).
+-- Core driving physics use Roblox VehicleSeat so keyboard, gamepad, and touch all work natively.
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local RemoteNames = require(Shared:WaitForChild("RemoteNames"))
+
+local VehicleController = {}
+
+local player = Players.LocalPlayer
+local hornButton: TextButton? = nil
+
+local function getHonkRemote(): RemoteEvent
+	local folder = ReplicatedStorage:WaitForChild(RemoteNames.FolderName)
+	return folder:WaitForChild(RemoteNames.RequestHonk) :: RemoteEvent
+end
+
+local function isDriving(): boolean
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum or not hum.SeatPart then
+		return false
+	end
+	return hum.SeatPart:IsA("VehicleSeat")
+end
+
+local function triggerHorn()
+	if not isDriving() then
+		return
+	end
+	getHonkRemote():FireServer()
+end
+
+function VehicleController.init()
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.H then
+			triggerHorn()
+		end
+	end)
+
+	-- Mobile-friendly horn button (above bottom-right jump zone)
+	local playerGui = player:WaitForChild("PlayerGui")
+	local gui = playerGui:FindFirstChild("BhopalHud")
+	if not gui then
+		return
+	end
+
+	local btn = Instance.new("TextButton")
+	btn.Name = "HornButton"
+	btn.AnchorPoint = Vector2.new(1, 1)
+	btn.Size = UDim2.new(0, 62, 0, 48)
+	btn.Position = UDim2.new(1, -24, 1, -110)
+	btn.BackgroundColor3 = Color3.fromRGB(245, 158, 11)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 13
+	btn.TextColor3 = Color3.fromRGB(18, 24, 32)
+	btn.Text = "Horn\nहॉर्न"
+	btn.Visible = false
+	btn.Parent = gui
+	hornButton = btn
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = btn
+
+	btn.Activated:Connect(triggerHorn)
+
+	local function bindCharacter(char: Model)
+		local hum = char:WaitForChild("Humanoid") :: Humanoid
+		hum.Seated:Connect(function(active: boolean, seatPart: BasePart?)
+			if hornButton then
+				hornButton.Visible = active and seatPart ~= nil and seatPart:IsA("VehicleSeat")
+			end
+		end)
+	end
+
+	if player.Character then
+		task.spawn(bindCharacter, player.Character)
+	end
+	player.CharacterAdded:Connect(bindCharacter)
+end
+
+return VehicleController
+</ProtectedString>
+            </Properties>
+          </Item>
+        </Item>
+        <Item class="LocalScript" referent="RBX000028">
+          <Properties>
+            <string name="Name">Main</string>
+            <ProtectedString name="Source">--!strict
+-- Client bootstrap entrypoint for Bhopal City Simulator (Slice 1).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local RemoteNames = require(Shared:WaitForChild("RemoteNames"))
+
+local Controllers = script.Parent:WaitForChild("Controllers")
+local HudController = require(Controllers:WaitForChild("HudController"))
+local GpsController = require(Controllers:WaitForChild("GpsController"))
+local VehicleController = require(Controllers:WaitForChild("VehicleController"))
+
+HudController.init()
+GpsController.init()
+VehicleController.init()
+
+local remotes = ReplicatedStorage:WaitForChild(RemoteNames.FolderName)
+
+remotes:WaitForChild(RemoteNames.ProfileSync).OnClientEvent:Connect(function(snapshot)
+	HudController.updateProfile(snapshot)
+end)
+
+remotes:WaitForChild(RemoteNames.JobStateSync).OnClientEvent:Connect(function(snapshot)
+	HudController.updateJob(snapshot)
+	GpsController.setJobTarget(snapshot)
+end)
+
+remotes:WaitForChild(RemoteNames.ToastNotify).OnClientEvent:Connect(function(payload)
+	HudController.showToast(payload)
+end)
+
+print("[BhopalCitySimulator] Client initialized — Slice 1.")
+</ProtectedString>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+</roblox>
