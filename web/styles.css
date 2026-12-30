@@ -445,9 +445,10 @@ html, body, #app {
 }
 
 #minimap {
-  border-radius: 8px;
-  background: #102030;
+  border-radius: 50%;
+  background: #f3e6c8;
   display: block;
+  margin-left: auto;
 }
 
 .mini-actions {

@@ -17,8 +17,9 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CONFIG, STOPS, loadProfile, saveProfile } from "./config.js?v=big1";
-import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js?v=motu2";
+import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js?v=ma1";
 import { buildBigBhopalExtension } from "./bigBhopalExtension.js?v=big1";
+import { buildBhopalStreetEnhancements } from "./bhopalStreetDetail.js?v=ma1";
 import { createTextTexture } from "./textures.js";
 import { MultiplayerService } from "./multiplayerService.js?v=motu2";
 import { TimeService } from "./timeService.js";
@@ -134,6 +135,7 @@ const fuelFill = $("fuel-fill");
 const lampInd = $("lamp-ind");
 const rainInd = $("rain-ind");
 const camInd = $("cam-ind");
+const roadNameInd = $("road-name-ind");
 const mapModal = $("map-modal");
 const mapCloseBtn = $("map-close-btn");
 const fullMap = $("full-map");
@@ -233,9 +235,9 @@ const bloomPass = new UnrealBloomPass(
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
-const hemi = new THREE.HemisphereLight(0xffedd5, 0x3b4d3a, 0.95);
+const hemi = new THREE.HemisphereLight(0xffe8c8, 0x4b4235, 1.05);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff4e0, 1.65);
+const sun = new THREE.DirectionalLight(0xffe7ba, 1.85);
 sun.position.set(-120, 110, -140);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -252,6 +254,7 @@ scene.add(sun);
 
 const { lake, waterTex, waterMat, skyDome, sunDisc, lampBulbs, lampLights, lampCones, coneMat, boats, signals, colliders, clouds } = buildWorld(scene);
 buildBigBhopalExtension(scene, colliders);
+const streetEnhancements = buildBhopalStreetEnhancements(scene, colliders);
 // Snapshot Upper Lake / VIP Road + Big Bhopal extension (keeping shared skyDome, sunDisc, lights & clouds visible in both districts!)
 const cloudSet = new Set(clouds || []);
 const vipWorldObjects = scene.children.filter(
@@ -773,13 +776,27 @@ scene.add(beaconGroup);
 
 function updateBeaconVisual() {
   const target = mission ? (mission.stage === "pickup" ? mission.pickup : mission.dropoff) : customWaypoint;
-  if (!target) { beaconGroup.visible = false; return; }
+  if (!target) {
+    beaconGroup.visible = false;
+    streetEnhancements?.hideSignpost();
+    return;
+  }
   const col = mission ? (mission.stage === "pickup" ? 0xf59e0b : 0x10b981) : 0x38bdf8;
   ringMat.color.setHex(col);
   beamMat.color.setHex(col);
   passengerNpc.visible = !!(mission && mission.stage === "pickup");
   beaconGroup.position.set(target.x, 0, target.z);
   beaconGroup.visible = true;
+  if (mission) {
+    streetEnhancements?.updateSignpost(
+      target.x,
+      target.z,
+      mission.stage === "pickup" ? `Pickup • ${target.nameEn}` : `Drop • ${target.nameEn}`,
+      `about ₹${mission.fare}`
+    );
+  } else {
+    streetEnhancements?.hideSignpost();
+  }
   syncSeatedPassenger();
 }
 
@@ -1291,6 +1308,9 @@ function updateGps() {
   const hasActiveTarget = Boolean(mission || customWaypoint);
 
   const route = activeRoute(px, pz, target.x, target.z);
+  if (roadNameInd && route.roadName) {
+    roadNameInd.textContent = route.roadName;
+  }
   const dx = target.x - px;
   const dz = target.z - pz;
   const directDistM = Math.round(Math.hypot(dx, dz) * 2);

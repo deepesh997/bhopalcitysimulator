@@ -1107,6 +1107,24 @@ export function buildAutoRickshaw() {
   plate.position.set(0.68, 1.38, 2.77);
   auto.add(plate);
 
+  // Iconic Bhopal auto-rickshaw rear bumper slogan & hanging colorful tassels (लटकन)
+  const sloganTex = createTextTexture("झीलों की नगरी • भोपाल", "HORN • OK • PLEASE", "#b91c1c", "#fef08a", 512, 84);
+  const sloganBanner = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 0.36), new THREE.MeshBasicMaterial({ map: sloganTex }));
+  sloganBanner.position.set(0, 2.12, 2.76);
+  auto.add(sloganBanner);
+
+  const tasselColors = [0xf97316, 0xf8fafc, 0x15803d, 0xfacc15];
+  for (const sx of [-1.54, 1.54]) {
+    tasselColors.forEach((col, i) => {
+      const bead = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 8, 6),
+        new THREE.MeshStandardMaterial({ color: col, roughness: 0.72 })
+      );
+      bead.position.set(sx, 1.95 - i * 0.22, 2.75);
+      auto.add(bead);
+    });
+  }
+
   // Dual vertical tail-light clusters (red brake + amber indicator — reactive brake brightness!)
   const brakeMats = [];
   for (const sx of [-1.42, 1.42]) {
