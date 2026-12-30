@@ -12,7 +12,7 @@ function makeId() {
 }
 
 export class MultiplayerService {
-  constructor({ onJoin, onLeave, onPeersChange } = {}) {
+  constructor({ onJoin, onLeave, onPeersChange, onChat } = {}) {
     this.id = makeId();
     this.name = "";
     this.peers = new Map(); // id -> { id, name, x, z, heading, mode, vehicleId, speed, ts }
@@ -20,6 +20,8 @@ export class MultiplayerService {
     this.onJoin = onJoin;
     this.onLeave = onLeave;
     this.onPeersChange = onPeersChange;
+    this.onChat = onChat;
+    this.seenChatIds = new Set();
     this.channel = null;
 
     if (typeof BroadcastChannel !== "undefined") {
@@ -75,6 +77,22 @@ export class MultiplayerService {
       }
       return;
     }
+    if (msg.type === "chat" && msg.name && msg.text) {
+      const chatKey = `${msg.id}:${msg.ts}:${msg.text}`;
+      if (this.seenChatIds.has(chatKey)) return;
+      this.seenChatIds.add(chatKey);
+      if (this.seenChatIds.size > 100) {
+        const first = this.seenChatIds.values().next().value;
+        this.seenChatIds.delete(first);
+      }
+      this.onChat?.({
+        id: msg.id,
+        name: String(msg.name).slice(0, 20),
+        text: String(msg.text).slice(0, 140),
+        ts: Number(msg.ts) || Date.now(),
+      });
+      return;
+    }
     if (msg.type === "state" && msg.name) {
       const isNew = !this.peers.has(msg.id);
       const entry = {
@@ -94,6 +112,14 @@ export class MultiplayerService {
         this.onPeersChange?.(this.getPeers());
       }
     }
+  }
+
+  sendChat(text) {
+    const clean = String(text || "").trim().slice(0, 140);
+    if (!this.name || !clean) return null;
+    const payload = { name: this.name, text: clean, ts: Date.now() };
+    this._post({ type: "chat", name: payload.name, text: payload.text });
+    return { id: this.id, ...payload };
   }
 
   broadcastState(state, force = false) {

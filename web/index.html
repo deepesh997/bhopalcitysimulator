@@ -69,6 +69,7 @@
       <canvas id="minimap" width="156" height="122"></canvas>
       <div class="mini-actions">
         <button id="map-btn" class="btn-mini" title="Full Map (M)">Map</button>
+        <button id="chat-btn" class="btn-mini" title="Player Chat (T)">Chat</button>
         <button id="music-btn" class="btn-mini" title="Indian Radio Music">♪</button>
         <button id="rotate-btn" class="btn-mini mobile-only" title="Rotate to Landscape">⟳</button>
         <button id="time-btn" class="btn-mini" title="Time Mode">LIVE</button>
@@ -108,6 +109,25 @@
         <span id="rain-ind" class="ind-off">🌧</span>
         <span id="cam-ind">CHASE</span>
       </div>
+    </div>
+
+    <!-- Live Player Chat Panel (T key / Chat button) -->
+    <div id="chat-panel" class="hud-card chat-panel hidden">
+      <div class="chat-header">
+        <span>Live Chat • चैट</span>
+        <button id="chat-close-btn" class="btn-mini close-x">✕</button>
+      </div>
+      <div id="chat-messages" class="chat-messages"></div>
+      <div class="chat-quick">
+        <button class="chat-chip" data-msg="Namaste!">Namaste!</button>
+        <button class="chat-chip" data-msg="Samosa khaoge?">Samosa?</button>
+        <button class="chat-chip" data-msg="VIP Road aao!">VIP Rd</button>
+        <button class="chat-chip" data-msg="Bima Kunj aao!">Bima Kunj</button>
+      </div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-input" type="text" maxlength="140" placeholder="Type a message..." autocomplete="off" />
+        <button id="chat-send-btn" type="submit" class="btn-primary btn-chat-send">Send</button>
+      </form>
     </div>
 
     <!-- Mobile Touch Controls -->

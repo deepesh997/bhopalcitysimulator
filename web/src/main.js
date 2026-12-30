@@ -17,7 +17,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CONFIG, STOPS, loadProfile, saveProfile } from "./config.js";
-import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel } from "./world.js";
+import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js";
 import { createTextTexture } from "./textures.js";
 import { MultiplayerService } from "./multiplayerService.js";
 import { TimeService } from "./timeService.js";
@@ -86,6 +86,12 @@ const mmCtx = minimap.getContext("2d");
 const istClock = $("ist-clock");
 const weatherBadge = $("weather-badge");
 const mapBtn = $("map-btn");
+const chatBtn = $("chat-btn");
+const chatPanel = $("chat-panel");
+const chatCloseBtn = $("chat-close-btn");
+const chatMessages = $("chat-messages");
+const chatForm = $("chat-form");
+const chatInput = $("chat-input");
 const districtVipBtn = $("district-vip-btn");
 const districtKolarBtn = $("district-kolar-btn");
 const musicBtn = $("music-btn");
@@ -401,17 +407,111 @@ function removeRemotePlayer(peerId) {
   remotePlayers.delete(peerId);
 }
 
+function appendChatMessage(name, text, kind = "peer") {
+  if (!chatMessages) return;
+  const row = document.createElement("div");
+  row.className = `chat-msg ${kind}`;
+  const b = document.createElement("b");
+  b.textContent = `${name}:`;
+  const span = document.createElement("span");
+  span.textContent = text;
+  row.appendChild(b);
+  row.appendChild(span);
+  chatMessages.appendChild(row);
+  while (chatMessages.children.length > 40) chatMessages.removeChild(chatMessages.firstChild);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+  if (kind === "peer" && chatPanel?.classList.contains("hidden")) {
+    chatBtn?.classList.add("has-unread");
+  }
+}
+
+function toggleChatPanel(forceOpen) {
+  if (!chatPanel) return;
+  const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : chatPanel.classList.contains("hidden");
+  chatPanel.classList.toggle("hidden", !shouldOpen);
+  if (shouldOpen) {
+    chatBtn?.classList.remove("has-unread");
+    chatInput?.focus();
+  }
+}
+
+chatBtn?.addEventListener("click", () => toggleChatPanel());
+chatCloseBtn?.addEventListener("click", () => toggleChatPanel(false));
+chatForm?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = (chatInput?.value || "").trim();
+  if (!text) return;
+  const sent = multiplayer.sendChat(text);
+  if (sent) appendChatMessage(sent.name, sent.text, "self");
+  if (chatInput) chatInput.value = "";
+});
+document.querySelectorAll(".chat-chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    const msg = chip.dataset.msg;
+    if (!msg) return;
+    const sent = multiplayer.sendChat(msg);
+    if (sent) appendChatMessage(sent.name, sent.text, "self");
+  });
+});
+
 const multiplayer = new MultiplayerService({
   onJoin: (peer) => {
     syncRemotePlayerVisual(peer);
-    if (started) showToast("success", `${peer.name} joined Bhopal!`, `${peer.name} भोपाल में शामिल हुए!`);
+    if (started) {
+      appendChatMessage("System", `${peer.name} joined Bhopal`, "toon");
+      showToast("success", `${peer.name} joined Bhopal!`, `${peer.name} भोपाल में शामिल हुए!`);
+    }
   },
   onLeave: (peer) => {
     removeRemotePlayer(peer.id);
-    if (started) showToast("info", `${peer.name} left`, `${peer.name} चले गए`);
+    if (started) {
+      appendChatMessage("System", `${peer.name} left`, "toon");
+      showToast("info", `${peer.name} left`, `${peer.name} चले गए`);
+    }
   },
   onPeersChange: () => updateProfileUI(),
+  onChat: (msg) => {
+    appendChatMessage(msg.name, msg.text, "peer");
+    if (started && chatPanel?.classList.contains("hidden")) {
+      showToast("info", `${msg.name}: ${msg.text}`, `${msg.name}: ${msg.text}`);
+    }
+  },
 });
+
+// --- Iconic Fan-Tribute NPCs: Motu & Patlu (visible in BOTH VIP Road & Kolar Road!) ---
+const MOTU_LINES = [
+  ["Motu: Khali pet mere dimaag ki batti nahi jalti!", "मोटू: खाली पेट मेरे दिमाग की बत्ती नहीं जलती!"],
+  ["Motu: Patlu, mujhe garam-garam samosa chahiye!", "मोटू: पतलू, मुझे गरम-गरम समोसा चाहिए!"],
+  ["Motu: Chalo Bhopal ke Chai-Samosa stall pe chalte hain!", "मोटू: चलो भोपाल के चाय-समोसा स्टॉल पे चलते हैं!"],
+];
+const PATLU_LINES = [
+  ["Patlu: Ek idea aaya hai! Pehle samosa, phir Bhopal ghoomte hain!", "पतलू: एक आइडिया आया है! पहले समोसा, फिर भोपाल घूमते हैं!"],
+  ["Patlu: Motu, sabar rakho! Dimaag ki batti abhi jalne wali hai!", "पतलू: मोटू, सबर रखो! दिमाग की बत्ती अभी जलने वाली है!"],
+  ["Patlu: Kolar Road ke samose bhi zabardast hain, Motu!", "पतलू: कोलार रोड के समोसे भी ज़बरदस्त हैं, मोटू!"],
+];
+
+const motuVip = buildMotuCharacter();
+motuVip.position.set(-24, 0.3, 3.0);
+scene.add(motuVip);
+const patluVip = buildPatluCharacter();
+patluVip.position.set(-19.5, 0.3, 3.0);
+scene.add(patluVip);
+vipWorldObjects.push(motuVip, patluVip);
+
+const motuKolar = buildMotuCharacter();
+motuKolar.position.set(-14.2, 0.3, 2.0);
+kolarWorld.group.add(motuKolar);
+const patluKolar = buildPatluCharacter();
+patluKolar.position.set(-14.2, 0.3, 6.2);
+kolarWorld.group.add(patluKolar);
+
+const toonPairs = [
+  { district: "vip",   mesh: motuVip,   x: -24,   z: 3.0, name: "Motu",  lines: MOTU_LINES,  idx: 0, lastSaid: 0 },
+  { district: "vip",   mesh: patluVip,  x: -19.5, z: 3.0, name: "Patlu", lines: PATLU_LINES, idx: 0, lastSaid: 0 },
+  { district: "kolar", mesh: motuKolar, x: -14.2, z: 2.0, name: "Motu",  lines: MOTU_LINES,  idx: 0, lastSaid: 0 },
+  { district: "kolar", mesh: patluKolar,x: -14.2, z: 6.2, name: "Patlu", lines: PATLU_LINES, idx: 0, lastSaid: 0 },
+];
+let lastToonDialogueAt = 0;
 
 // --- Player's custom avatar ("Deepesh • दीपेश") wrapped in modular CharacterController ---
 const playerMesh = buildUserAvatar();
@@ -1223,7 +1323,8 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyC") cycleCamera();
   if (e.code === "KeyV") { garageModal.classList.toggle("hidden"); mapModal.classList.add("hidden"); settingsModal.classList.add("hidden"); }
   if (e.code === "KeyM") { mapModal.classList.toggle("hidden"); garageModal.classList.add("hidden"); settingsModal.classList.add("hidden"); }
-  if (e.code === "Escape") { mapModal.classList.add("hidden"); garageModal.classList.add("hidden"); settingsModal.classList.add("hidden"); }
+  if (e.code === "KeyT") { e.preventDefault(); toggleChatPanel(); }
+  if (e.code === "Escape") { mapModal.classList.add("hidden"); garageModal.classList.add("hidden"); settingsModal.classList.add("hidden"); toggleChatPanel(false); }
   if (e.code === "KeyR") resetVehicle();
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
@@ -1605,6 +1706,24 @@ function animate(now) {
 
     checkMissionProgress();
     updateGps();
+
+    // Motu & Patlu gentle wave + proximity iconic dialogue triggers
+    const ax = playerMode === "driving" ? vehicle.x : human.x;
+    const az = playerMode === "driving" ? vehicle.z : human.z;
+    for (const tp of toonPairs) {
+      if (tp.district !== activeDistrict) continue;
+      if (tp.mesh.userData.armR) {
+        tp.mesh.userData.armR.rotation.z = -0.25 + Math.sin(elapsedSec * 2.8 + tp.x) * 0.14;
+      }
+      if (Math.hypot(ax - tp.x, az - tp.z) < 20 && now - lastToonDialogueAt > 9500 && now - tp.lastSaid > 16000) {
+        const [en, hi] = tp.lines[tp.idx % tp.lines.length];
+        tp.idx += 1;
+        tp.lastSaid = now;
+        lastToonDialogueAt = now;
+        showToast("info", en, hi);
+        appendChatMessage(tp.name, en.replace(`${tp.name}: `, ""), "toon");
+      }
+    }
 
     // Broadcast own live position & smoothly interpolate visible remote players
     const myX = playerMode === "driving" ? vehicle.x : human.x;

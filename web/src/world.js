@@ -1802,3 +1802,118 @@ export function buildRajuCharacter() {
 export function buildPassengerNpc() {
   return buildPlayerCharacter("Passenger", "यात्री", 0xf97316, 0x1e3a5f, "#c2410c");
 }
+
+function makeToonLabel(nameEn, nameHi, bgHex) {
+  const tex = createTextTexture(nameEn, nameHi, bgHex, "#fef9c3", 256, 84);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.95 }));
+  spr.scale.set(2.1, 0.68, 1);
+  return spr;
+}
+
+export function buildMotuCharacter() {
+  const g = new THREE.Group();
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe3a87b, roughness: 0.65 });
+  const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.72 });
+  const vestMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.8 });
+  const dhotiMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+
+  g.add(makeContactShadow(0.95, 0.95, 0.36));
+
+  // Sturdy legs & brown sandals
+  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.72, 6, 10), dhotiMat);
+  legL.position.set(-0.34, 0.62, 0); legL.castShadow = true; g.add(legL);
+  const legR = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.72, 6, 10), dhotiMat);
+  legR.position.set(0.34, 0.62, 0); legR.castShadow = true; g.add(legR);
+
+  // Iconic plump round belly + red kurta + black vest jacket
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.92, 18, 14), redMat);
+  belly.scale.set(1.06, 1.05, 0.96); belly.position.set(0, 1.85, 0); belly.castShadow = true; g.add(belly);
+  const vestL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.15, 0.95), vestMat);
+  vestL.position.set(-0.56, 2.02, 0); g.add(vestL);
+  const vestR = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.15, 0.95), vestMat);
+  vestR.position.set(0.56, 2.02, 0); g.add(vestR);
+
+  // Arms
+  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.85, 6, 10), redMat);
+  armL.position.set(-1.05, 1.98, 0); armL.rotation.z = 0.22; g.add(armL);
+  const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.85, 6, 10), redMat);
+  armR.position.set(1.05, 1.98, 0); armR.rotation.z = -0.22; g.add(armR);
+
+  // Round head + side hair tufts + expressive face with signature curled mustache
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 14), skinMat);
+  head.position.set(0, 3.12, 0); head.castShadow = true; g.add(head);
+  for (const sx of [-0.62, 0.62]) {
+    const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), hairMat);
+    tuft.position.set(sx, 3.22, 0.08); g.add(tuft);
+  }
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.48, 18), createNpcFaceMaterial(false, true));
+  face.position.set(0, 3.08, -0.64);
+  face.rotation.y = Math.PI;
+  g.add(face);
+  // Extra iconic wide curled mustache
+  const stache = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.11, 0.08), hairMat);
+  stache.position.set(0, 2.95, -0.65);
+  g.add(stache);
+
+  const label = makeToonLabel("Motu", "मोटू • समोसा प्रेमी", "#b91c1c");
+  label.position.set(0, 4.35, 0);
+  g.add(label);
+
+  g.userData = { armL, armR, legL, legR, name: "Motu" };
+  return g;
+}
+
+export function buildPatluCharacter() {
+  const g = new THREE.Group();
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6b48c, roughness: 0.65 });
+  const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.68 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
+  const glassFrameMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.8, roughness: 0.25 });
+
+  g.add(makeContactShadow(0.65, 0.65, 0.32));
+
+  // Tall slim legs
+  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 1.05, 6, 10), pantsMat);
+  legL.position.set(-0.2, 0.72, 0); legL.castShadow = true; g.add(legL);
+  const legR = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 1.05, 6, 10), pantsMat);
+  legR.position.set(0.2, 0.72, 0); legR.castShadow = true; g.add(legR);
+
+  // Tall slim yellow kurta torso
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 1.15, 8, 12), yellowMat);
+  torso.position.set(0, 2.05, 0); torso.castShadow = true; g.add(torso);
+
+  // Slim arms
+  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.95, 6, 10), yellowMat);
+  armL.position.set(-0.45, 2.05, 0); armL.rotation.z = 0.14; g.add(armL);
+  const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.95, 6, 10), yellowMat);
+  armR.position.set(0.45, 2.05, 0); armR.rotation.z = -0.14; g.add(armR);
+
+  // Tall head, neat hair & iconic round glasses
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 14), skinMat);
+  head.scale.set(0.95, 1.12, 0.95);
+  head.position.set(0, 3.28, 0); head.castShadow = true; g.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.48), hairMat);
+  hair.position.set(0, 3.38, 0.04); g.add(hair);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.36, 18), createNpcFaceMaterial(false, false));
+  face.position.set(0, 3.24, -0.45);
+  face.rotation.y = Math.PI;
+  g.add(face);
+  // Signature round spectacles
+  for (const gx of [-0.15, 0.15]) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.02, 8, 16), glassFrameMat);
+    rim.position.set(gx, 3.28, -0.46);
+    g.add(rim);
+  }
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.025, 0.02), glassFrameMat);
+  bridge.position.set(0, 3.28, -0.46);
+  g.add(bridge);
+
+  const label = makeToonLabel("Patlu", "पतलू • आइडिया मास्टर", "#ca8a04");
+  label.position.set(0, 4.35, 0);
+  g.add(label);
+
+  g.userData = { armL, armR, legL, legR, name: "Patlu" };
+  return g;
+}
