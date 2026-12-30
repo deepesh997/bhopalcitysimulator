@@ -23,7 +23,7 @@ import { createTextTexture } from "./textures.js";
 import { MultiplayerService } from "./multiplayerService.js?v=motu2";
 import { TimeService } from "./timeService.js";
 import { WeatherService } from "./weatherService.js";
-import { AudioService } from "./audioService.js?v=motu2";
+import { AudioService } from "./audioService.js?v=desi1";
 import { SpeechService } from "./speechService.js?v=motu2";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=big1";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";

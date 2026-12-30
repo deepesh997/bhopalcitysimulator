@@ -14,9 +14,12 @@ const RAGAS = {
   yaman: [261.63, 293.66, 329.63, 369.99, 392.0, 440.0, 493.88, 523.25],
   // Nostalgic classic Bollywood / Pahadi vintage radio scale (G4 major pentatonic / Pahadi feel)
   pahadi: [392.0, 440.0, 493.88, 587.33, 659.25, 587.33, 493.88, 440.0],
+  // Upbeat Desi / Dhol folk bhangra-style scale (D4 Bilawal/major folk energy)
+  desi: [293.66, 369.99, 440.0, 493.88, 554.37, 587.33, 493.88, 440.0],
 };
 
 export const MUSIC_MODES = [
+  { id: "desi", label: "Desi Gaane", hi: "देसी गाने" },
   { id: "vintage", label: "Purane Gaane", hi: "पुराने ज़माने के गाने" },
   { id: "bansuri", label: "Bansuri", hi: "बांसुरी" },
   { id: "sitar", label: "Sitar", hi: "सितार" },
@@ -275,11 +278,59 @@ export class AudioService {
     osc.stop(now + dur + 0.05);
   }
 
+  _playDhol(isBoom = true, vol = 0.24) {
+    if (!this.ctx || !this.musicBus) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = isBoom ? "sine" : "triangle";
+    if (isBoom) {
+      // Heavy desi dhol dagga boom
+      osc.frequency.setValueAtTime(145, now);
+      osc.frequency.exponentialRampToValueAtTime(58, now + 0.2);
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    } else {
+      // Crisp high tilli slap
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(210, now + 0.08);
+      g.gain.setValueAtTime(vol * 0.72, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    }
+    osc.connect(g);
+    g.connect(this.musicBus);
+    osc.start(now);
+    osc.stop(now + 0.28);
+  }
+
+  _playTumbi(freq, dur = 0.28, vol = 0.13) {
+    if (!this.ctx || !this.musicBus) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const f = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.992, now + dur);
+    f.type = "bandpass";
+    f.frequency.setValueAtTime(freq * 3.1, now);
+    f.Q.value = 3.2;
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(f);
+    f.connect(g);
+    g.connect(this.musicBus);
+    osc.start(now);
+    osc.stop(now + dur + 0.04);
+  }
+
   _startSequencer() {
     if (this.musicTimer) return;
     const patternBansuri = [0, 1, 2, 3, 2, 1, 3, 4, 5, 4, 3, 2, 1, 0, -1, 2];
     const patternSitar = [0, 2, 4, 3, 5, 4, 2, 1, 3, 5, 6, 4, 2, 0, 1, 3];
     const patternVintage = [0, 2, 3, 4, 3, 2, 1, 2, 0, 1, 2, 3, 2, 1, 0, -1];
+    const patternDesi = [0, 0, 2, 3, 2, 1, 0, 2, 3, 5, 4, 3, 2, 1, 2, 0];
     const vintageChords = [
       [196.0, 246.94, 293.66], // G major
       [164.81, 196.0, 246.94], // E minor
@@ -293,7 +344,16 @@ export class AudioService {
       if (mode === "off") return;
 
       const s = this.step++;
-      if (mode === "vintage") {
+      if (mode === "desi") {
+        // High-energy Desi Dhol + Tumbi folk groove!
+        if (s % 4 === 0 || s % 8 === 6) this._playDhol(true, 0.25);
+        if (s % 2 === 1 || s % 8 === 2) this._playDhol(false, 0.16);
+        const idx = patternDesi[s % patternDesi.length];
+        this._playTumbi(RAGAS.desi[idx], 0.34, 0.125);
+        if (s % 4 === 0) {
+          this._playHarmoniumChord([146.83, 220.0, 293.66], 0.9, 0.036);
+        }
+      } else if (mode === "vintage") {
         // Classic 1960s-70s Bollywood radio feel: harmonium chord + warm mandolin/strings + soft dholak
         if (s % 4 === 0) {
           this._playHarmoniumChord(vintageChords[(s / 4) % vintageChords.length], 1.75, 0.045);
