@@ -262,6 +262,18 @@ html, body, #app {
   cursor: pointer;
 }
 
+.mobile-only {
+  display: none;
+}
+
+@media (pointer: coarse), (max-width: 920px), (max-height: 520px) {
+  .mobile-only {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
 /* Toast */
 .toast {
   position: fixed;

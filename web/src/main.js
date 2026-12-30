@@ -78,6 +78,7 @@ const istClock = $("ist-clock");
 const weatherBadge = $("weather-badge");
 const mapBtn = $("map-btn");
 const musicBtn = $("music-btn");
+const rotateBtn = $("rotate-btn");
 const musicVol = $("music-vol");
 const timeBtn = $("time-btn");
 const weatherBtn = $("weather-btn");
@@ -894,6 +895,35 @@ musicBtn.addEventListener("click", () => {
   const m = audioService.cycleMusic();
   musicBtn.textContent = m.id === "off" ? "🔇" : "♪";
   showToast("info", `Radio: ${m.label}`, `रेडियो: ${m.hi}`);
+});
+
+function withTimeout(promise, ms = 600) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms)),
+  ]);
+}
+
+rotateBtn.addEventListener("click", async () => {
+  try {
+    const isLandscape = window.innerWidth > window.innerHeight;
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen && !isLandscape) {
+      await withTimeout(document.documentElement.requestFullscreen(), 500).catch(() => {});
+    }
+    if (screen.orientation && typeof screen.orientation.lock === "function") {
+      if (isLandscape) {
+        screen.orientation.unlock?.();
+        showToast("info", "Rotation unlocked", "रोटेशन अनलॉक हो गया");
+      } else {
+        await withTimeout(screen.orientation.lock("landscape"), 600);
+        showToast("success", "Landscape mode activated", "हॉरिजॉन्टल मोड चालू");
+      }
+      return;
+    }
+  } catch {
+    // Fallback for browsers / webviews (like iOS Safari) that disallow JS orientation lock
+  }
+  showToast("info", "Rotate your phone horizontally", "फ़ोन को आड़ा (Landscape) घुमाएं");
 });
 
 musicVol.addEventListener("input", () => {
