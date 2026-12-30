@@ -17,13 +17,13 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CONFIG, STOPS, loadProfile, saveProfile } from "./config.js";
-import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js";
+import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js?v=motu2";
 import { createTextTexture } from "./textures.js";
-import { MultiplayerService } from "./multiplayerService.js";
+import { MultiplayerService } from "./multiplayerService.js?v=motu2";
 import { TimeService } from "./timeService.js";
 import { WeatherService } from "./weatherService.js";
-import { AudioService } from "./audioService.js";
-import { SpeechService } from "./speechService.js";
+import { AudioService } from "./audioService.js?v=motu2";
+import { SpeechService } from "./speechService.js?v=motu2";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
 import { buildKolarWorld } from "./kolarMap.js";
