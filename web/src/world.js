@@ -854,10 +854,11 @@ export function buildWorld(scene) {
 
 export function buildAutoRickshaw() {
   const auto = new THREE.Group();
-  const greenMat = new THREE.MeshStandardMaterial({ color: 0x137a3a, metalness: 0.35, roughness: 0.38 });
-  const yellowMat = new THREE.MeshStandardMaterial({ color: 0xf5c218, metalness: 0.15, roughness: 0.55 });
+  // Automotive clearcoat PBR paint inspired by threejs webgl_materials_car!
+  const greenMat = new THREE.MeshPhysicalMaterial({ color: 0x0f7535, metalness: 0.55, roughness: 0.26, clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 1.2 });
+  const yellowMat = new THREE.MeshPhysicalMaterial({ color: 0xf5c218, metalness: 0.18, roughness: 0.38, clearcoat: 0.75, clearcoatRoughness: 0.16, envMapIntensity: 1.1 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e2228, metalness: 0.5, roughness: 0.45 });
-  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.18 });
+  const chromeMat = new THREE.MeshPhysicalMaterial({ color: 0xe5e7eb, metalness: 1.0, roughness: 0.12, clearcoat: 0.6, envMapIntensity: 1.3 });
 
   // Soft contact shadow directly under auto-rickshaw
   auto.add(makeContactShadow(2.4, 3.6, 0.36));
@@ -1453,27 +1454,40 @@ export function buildUserAvatar() {
   faceTex.colorSpace = THREE.SRGBColorSpace;
   const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.6 });
 
-  // Tailored dark trousers + crisp white sneakers
-  const legGeo = new THREE.CapsuleGeometry(0.185, 0.92, 6, 12);
-  const legL = new THREE.Mesh(legGeo, suitMat);
-  legL.position.set(-0.23, 0.78, 0);
-  legL.castShadow = true;
-  g.add(legL);
-  const legR = new THREE.Mesh(legGeo, suitMat);
-  legR.position.set(0.23, 0.78, 0);
-  legR.castShadow = true;
-  g.add(legR);
-
-  for (const lx of [-0.23, 0.23]) {
-    const sneaker = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8), shoeMat);
-    sneaker.scale.set(0.95, 0.56, 1.5);
-    sneaker.position.set(lx, 0.14, -0.09);
-    g.add(sneaker);
-    const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.23, 0.08, 12), soleMat);
-    sole.scale.set(0.98, 1, 1.52);
-    sole.position.set(lx, 0.05, -0.09);
-    g.add(sole);
-  }
+  // Articulated 2-bone legs (Hip -> Thigh -> Knee -> Shin -> White Sneaker) for IK & natural gait!
+  const thighGeo = new THREE.CapsuleGeometry(0.175, 0.46, 6, 10);
+  const shinGeo = new THREE.CapsuleGeometry(0.155, 0.44, 6, 10);
+  const makeArticulatedLeg = (lx) => {
+    const hip = new THREE.Group();
+    hip.position.set(lx, 1.36, 0);
+    const thigh = new THREE.Mesh(thighGeo, suitMat);
+    thigh.position.y = -0.3;
+    thigh.castShadow = true;
+    hip.add(thigh);
+    const knee = new THREE.Group();
+    knee.position.set(0, -0.62, 0);
+    const shin = new THREE.Mesh(shinGeo, suitMat);
+    shin.position.y = -0.3;
+    shin.castShadow = true;
+    knee.add(shin);
+    const sneaker = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 8), shoeMat);
+    sneaker.scale.set(0.95, 0.54, 1.48);
+    sneaker.position.set(0, -0.62, -0.09);
+    knee.add(sneaker);
+    const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.22, 0.08, 12), soleMat);
+    sole.scale.set(0.98, 1, 1.5);
+    sole.position.set(0, -0.7, -0.09);
+    knee.add(sole);
+    hip.add(knee);
+    g.add(hip);
+    return { hip, knee };
+  };
+  const legLeft = makeArticulatedLeg(-0.22);
+  const legRight = makeArticulatedLeg(0.22);
+  const legL = legLeft.hip;
+  const legR = legRight.hip;
+  const kneeL = legLeft.knee;
+  const kneeR = legRight.knee;
 
   // Tailored charcoal blazer torso (open front showing white shirt)
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.86, 8, 14), frontSuitMat);
@@ -1493,24 +1507,38 @@ export function buildUserAvatar() {
   neck.position.y = 2.88;
   g.add(neck);
 
-  // Tucked-in blazer sleeves (x = ±0.58 fixes wide shoulder gap!) + white shirt cuff + warm hands
-  const armGeo = new THREE.CapsuleGeometry(0.145, 0.82, 6, 10);
-  const armL = new THREE.Group();
-  const armLMesh = new THREE.Mesh(armGeo, suitMat);
-  armLMesh.castShadow = true;
-  armL.add(armLMesh);
-  const cuffL = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.1, 10), shirtMat);
-  cuffL.position.y = -0.44;
-  armL.add(cuffL);
-  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), skinMat);
-  handL.position.y = -0.54;
-  armL.add(handL);
-  armL.position.set(-0.58, 2.15, 0);
-  g.add(armL);
-
-  const armR = armL.clone();
-  armR.position.set(0.58, 2.15, 0);
-  g.add(armR);
+  // Articulated 2-bone arms (Shoulder -> UpperArm -> Elbow -> Forearm -> Cuff -> Hand)
+  const upperArmGeo = new THREE.CapsuleGeometry(0.14, 0.4, 6, 10);
+  const foreArmGeo = new THREE.CapsuleGeometry(0.125, 0.38, 6, 10);
+  const makeArticulatedArm = (sx) => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(sx, 2.54, 0);
+    const upper = new THREE.Mesh(upperArmGeo, suitMat);
+    upper.position.y = -0.26;
+    upper.castShadow = true;
+    shoulder.add(upper);
+    const elbow = new THREE.Group();
+    elbow.position.set(0, -0.54, 0);
+    const fore = new THREE.Mesh(foreArmGeo, suitMat);
+    fore.position.y = -0.24;
+    fore.castShadow = true;
+    elbow.add(fore);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.1, 10), shirtMat);
+    cuff.position.y = -0.44;
+    elbow.add(cuff);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), skinMat);
+    hand.position.y = -0.54;
+    elbow.add(hand);
+    shoulder.add(elbow);
+    g.add(shoulder);
+    return { shoulder, elbow };
+  };
+  const armLeft = makeArticulatedArm(-0.56);
+  const armRight = makeArticulatedArm(0.56);
+  const armL = armLeft.shoulder;
+  const armR = armRight.shoulder;
+  const elbowL = armLeft.elbow;
+  const elbowR = armRight.elbow;
 
   // Slightly larger stylized head group (matches the clean avatar proportions!)
   const headGroup = new THREE.Group();
@@ -1553,7 +1581,7 @@ export function buildUserAvatar() {
   sprite.scale.set(1.9, 0.62, 1);
   g.add(sprite);
 
-  g.userData = { legL, legR, armL, armR, headGroup };
+  g.userData = { legL, legR, kneeL, kneeR, armL, armR, elbowL, elbowR, headGroup };
   return g;
 }
 

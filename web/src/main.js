@@ -23,6 +23,7 @@ import { WeatherService } from "./weatherService.js";
 import { AudioService } from "./audioService.js";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js";
 import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js";
+import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
 
 // --- Services ---
 const profile = loadProfile();
@@ -300,11 +301,16 @@ function attachRiderToVehicle(vehicleId, mesh) {
   riderMesh.scale.setScalar(m.scale);
   riderMesh.position.set(m.x, m.y, m.z);
   riderMesh.rotation.set(0, 0, 0);
-  // Seated relaxed driving posture — arms forward gripping handlebar/wheel, legs bent naturally!
-  riderMesh.userData.armL.rotation.x = m.armPitch;
-  riderMesh.userData.armR.rotation.x = m.armPitch;
-  riderMesh.userData.legL.rotation.x = m.legPitch;
-  riderMesh.userData.legR.rotation.x = m.legPitch;
+  // 2-bone IK seated driving pose: elbows bend forward toward grips, knees bend cleanly!
+  const ud = riderMesh.userData;
+  const handReach = new THREE.Vector3(-0.62, 2.25, -0.95);
+  const handReachR = new THREE.Vector3(0.62, 2.25, -0.95);
+  solveTwoBoneIK(ud.armL, ud.elbowL, handReach, 0.54, 0.52, -1);
+  solveTwoBoneIK(ud.armR, ud.elbowR, handReachR, 0.54, 0.52, -1);
+  const footTargetL = new THREE.Vector3(-0.24, 0.55, -0.68);
+  const footTargetR = new THREE.Vector3(0.24, 0.55, -0.68);
+  solveTwoBoneIK(ud.legL, ud.kneeL, footTargetL, 0.62, 0.62, 1);
+  solveTwoBoneIK(ud.legR, ud.kneeR, footTargetR, 0.62, 0.62, 1);
   mesh.add(riderMesh);
 }
 attachRiderToVehicle("auto", autoMesh);
@@ -1172,16 +1178,9 @@ function animate(now) {
       const onPier = Math.abs(human.x + 14) < 12.5;
       human.z = Math.max(onPier ? -39 : 2.0, Math.min(CONFIG.worldMaxZ, res.z));
       human.walkPhase += dt * (sprint ? 13 : 8.5);
-      const swing = Math.sin(human.walkPhase) * (sprint ? 0.65 : 0.48);
-      playerMesh.userData.legL.rotation.x = swing;
-      playerMesh.userData.legR.rotation.x = -swing;
-      playerMesh.userData.armL.rotation.x = -swing * 0.75;
-      playerMesh.userData.armR.rotation.x = swing * 0.75;
+      applyWalkGait(playerMesh.userData, human.walkPhase, sprint ? 0.65 : 0.48, true);
     } else {
-      playerMesh.userData.legL.rotation.x *= 0.85;
-      playerMesh.userData.legR.rotation.x *= 0.85;
-      playerMesh.userData.armL.rotation.x *= 0.85;
-      playerMesh.userData.armR.rotation.x *= 0.85;
+      applyWalkGait(playerMesh.userData, human.walkPhase, 0.48, false);
     }
     // Confident natural breathing & subtle head sway while walking or standing
     if (playerMesh.userData.headGroup) {

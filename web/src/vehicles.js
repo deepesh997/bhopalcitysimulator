@@ -179,11 +179,20 @@ export function buildVehicleMesh(id, autoFactory) {
   if (id === "auto") return autoFactory();
 
   const g = new THREE.Group();
-  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.88, roughness: 0.18 });
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.92 });
+  const chromeMat = new THREE.MeshPhysicalMaterial({ color: 0xe5e7eb, metalness: 1.0, roughness: 0.12, clearcoat: 0.6, envMapIntensity: 1.25 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.92, metalness: 0.05 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.55, metalness: 0.35 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.48, metalness: 0.5, roughness: 0.12 });
-  const tailMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.25 });
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x1b2b3d, metalness: 0.1, roughness: 0.06, transparent: true, opacity: 0.56, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.4 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.35 });
+  const carPaint = (hex, metalness = 0.85, roughness = 0.28) =>
+    new THREE.MeshPhysicalMaterial({
+      color: hex,
+      metalness,
+      roughness,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.25,
+    });
   const wheels = [];
 
   const addHeadBeam = (y, z) => {
@@ -198,8 +207,8 @@ export function buildVehicleMesh(id, autoFactory) {
   let headBeam = null;
 
   if (id === "scooter") {
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.35, roughness: 0.34 });
-    const creamMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.42 });
+    const bodyMat = carPaint(0x0284c7, 0.72, 0.26);
+    const creamMat = carPaint(0xf8fafc, 0.18, 0.25);
     g.add(makeShadow(1.3, 2.3, 0.32));
 
     // Floorboard & rear fairing
@@ -236,7 +245,7 @@ export function buildVehicleMesh(id, autoFactory) {
     g.add(wF, wR); wheels.push(wF, wR);
     addPlate(g, "MP 04 SC", "4021", "#f8fafc", "#111827", 1.15, 1.95);
   } else if (id === "bike") {
-    const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.55, roughness: 0.28 });
+    const redMat = carPaint(0xc81e1e, 0.88, 0.22);
     g.add(makeShadow(1.2, 2.6, 0.34));
 
     const frame = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.85, 2.8), darkMat);
@@ -277,7 +286,7 @@ export function buildVehicleMesh(id, autoFactory) {
     g.add(wF, wR); wheels.push(wF, wR);
     addPlate(g, "MP 04 BK", "7718", "#f8fafc", "#111827", 1.35, 1.9);
   } else if (id === "hatchback") {
-    const paint = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.45, roughness: 0.28 });
+    const paint = carPaint(0xf1f5f9, 0.65, 0.22);
     g.add(makeShadow(2.2, 3.6, 0.34));
 
     const lower = new THREE.Mesh(new THREE.BoxGeometry(3.5, 1.08, 6.4), paint);
@@ -305,7 +314,7 @@ export function buildVehicleMesh(id, autoFactory) {
     }
     addPlate(g, "MP 04 CX", "3190", "#f8fafc", "#111827", 0.9, 3.22);
   } else if (id === "suv") {
-    const paint = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.5, roughness: 0.3 });
+    const paint = carPaint(0x162e4f, 0.88, 0.24);
     g.add(makeShadow(2.5, 4.2, 0.38));
 
     const lower = new THREE.Mesh(new THREE.BoxGeometry(3.9, 1.38, 7.6), paint);
@@ -343,8 +352,8 @@ export function buildVehicleMesh(id, autoFactory) {
     }
     addPlate(g, "MP 04 SV", "9001", "#f8fafc", "#111827", 1.0, 3.83);
   } else if (id === "bus") {
-    const redMat = new THREE.MeshStandardMaterial({ color: 0xc81e1e, metalness: 0.25, roughness: 0.42 });
-    const creamMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.45 });
+    const redMat = carPaint(0xb91c1c, 0.48, 0.34);
+    const creamMat = carPaint(0xfef3c7, 0.18, 0.36);
     g.add(makeShadow(2.8, 6.2, 0.4));
 
     const body = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.7, 11.4), redMat);
