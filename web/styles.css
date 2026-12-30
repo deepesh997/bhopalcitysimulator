@@ -471,7 +471,20 @@ html, body, #app {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
   margin-bottom: 12px;
+}
+
+.district-toggle {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-district.active {
+  background: var(--marigold);
+  color: #121820;
+  border-color: var(--marigold);
 }
 
 .modal-header h3 { font-size: 16px; color: var(--marigold); }

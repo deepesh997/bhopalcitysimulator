@@ -24,6 +24,8 @@ import { TimeService } from "./timeService.js";
 import { WeatherService } from "./weatherService.js";
 import { AudioService } from "./audioService.js";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js";
+import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
+import { buildKolarWorld } from "./kolarMap.js";
 import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
 import { CharacterController } from "./CharacterController.js";
@@ -84,6 +86,8 @@ const mmCtx = minimap.getContext("2d");
 const istClock = $("ist-clock");
 const weatherBadge = $("weather-badge");
 const mapBtn = $("map-btn");
+const districtVipBtn = $("district-vip-btn");
+const districtKolarBtn = $("district-kolar-btn");
 const musicBtn = $("music-btn");
 const rotateBtn = $("rotate-btn");
 const musicVol = $("music-vol");
@@ -237,6 +241,49 @@ sun.shadow.camera.bottom = -sd;
 scene.add(sun);
 
 const { lake, waterTex, waterMat, skyDome, sunDisc, lampBulbs, lampLights, lampCones, coneMat, boats, signals, colliders, clouds } = buildWorld(scene);
+// Snapshot Upper Lake / VIP Road objects (keeping shared skyDome, sunDisc, lights & clouds visible in both districts!)
+const cloudSet = new Set(clouds || []);
+const vipWorldObjects = scene.children.filter(
+  (c) => c !== hemi && c !== sun && c !== skyDome && c !== sunDisc && !cloudSet.has(c)
+);
+const kolarWorld = buildKolarWorld();
+kolarWorld.group.visible = false;
+scene.add(kolarWorld.group);
+let activeDistrict = "vip";
+
+const activeStops = () => (activeDistrict === "kolar" ? KOLAR_STOPS : STOPS);
+const activePois = () => (activeDistrict === "kolar" ? KOLAR_POIS : MAP_POIS);
+const activeColliders = () => (activeDistrict === "kolar" ? kolarWorld.colliders : colliders);
+const activeRoute = (fx, fz, tx, tz) => (activeDistrict === "kolar" ? computeKolarRoute(fx, fz, tx, tz) : computeRoute(fx, fz, tx, tz));
+
+function switchDistrict(district) {
+  if (district !== "vip" && district !== "kolar") return;
+  activeDistrict = district;
+  const isKolar = district === "kolar";
+  for (const obj of vipWorldObjects) obj.visible = !isKolar;
+  kolarWorld.group.visible = isKolar;
+  districtVipBtn?.classList.toggle("active", !isKolar);
+  districtKolarBtn?.classList.toggle("active", isKolar);
+
+  mission = null;
+  customWaypoint = null;
+  updateBeaconVisual();
+  updateJobUI();
+  renderPoiList(mapSearch?.value || "");
+
+  if (isKolar) {
+    vehicle.x = -6.5; vehicle.z = 12; vehicle.heading = 0; vehicle.speed = 0;
+    human.x = -14.5; human.z = 12; human.heading = 0;
+    showToast("success", "Welcome to Kolar Road, Bhopal!", "कोलार रोड, भोपाल में स्वागत है!");
+  } else {
+    vehicle.x = -28; vehicle.z = 8.6; vehicle.heading = -Math.PI / 2; vehicle.speed = 0;
+    human.x = -28; human.z = 4.2; human.heading = -Math.PI / 2;
+    showToast("success", "Returned to VIP Road • Boat Club", "वीआईपी रोड • बोट क्लब पर वापस!");
+  }
+  applyEnvironment();
+}
+districtVipBtn?.addEventListener("click", () => switchDistrict("vip"));
+districtKolarBtn?.addEventListener("click", () => switchDistrict("kolar"));
 let autoMesh = buildVehicleMesh("auto", buildAutoRickshaw);
 scene.add(autoMesh);
 
@@ -545,7 +592,7 @@ function updateSignalsAndTraffic(elapsedSec, dt, weatherMult) {
 // --- Solid Collision Resolver ---
 function resolveCollisions(x, z, radius, includeParkedAuto = false, includeNpcVehicles = true) {
   let rx = x, rz = z, hit = false;
-  for (const box of colliders) {
+  for (const box of activeColliders()) {
     const cx = Math.max(box.minX, Math.min(rx, box.maxX));
     const cz = Math.max(box.minZ, Math.min(rz, box.maxZ));
     const dx = rx - cx, dz = rz - cz;
@@ -619,12 +666,13 @@ const HINDI_PASSENGER_LINES = [
 ];
 
 function startMission() {
-  const pickupIdx = Math.floor(Math.random() * STOPS.length);
-  let dropoffIdx = Math.floor(Math.random() * (STOPS.length - 1));
+  const stops = activeStops();
+  const pickupIdx = Math.floor(Math.random() * stops.length);
+  let dropoffIdx = Math.floor(Math.random() * (stops.length - 1));
   if (dropoffIdx >= pickupIdx) dropoffIdx += 1;
-  const pickup = STOPS[pickupIdx];
-  const dropoff = STOPS[dropoffIdx];
-  const route = computeRoute(pickup.x, pickup.z, dropoff.x, dropoff.z);
+  const pickup = stops[pickupIdx];
+  const dropoff = stops[dropoffIdx];
+  const route = activeRoute(pickup.x, pickup.z, dropoff.x, dropoff.z);
   const fare = Math.min(CONFIG.maxFare, Math.max(CONFIG.minFare, Math.round(CONFIG.baseFare + route.totalDistM * 0.22)));
   mission = { stage: "pickup", pickup, dropoff, fare };
   updateBeaconVisual();
@@ -641,10 +689,17 @@ function cancelMission() {
 }
 
 function resetVehicle() {
-  vehicle.x = -28; vehicle.z = 8.6; vehicle.heading = -Math.PI / 2; vehicle.speed = 0;
-  human.x = -28; human.z = 4.2; human.heading = -Math.PI / 2;
-  fuel = 100;
-  showToast("info", "Returned to VIP Road (left lane) • Fuel refilled", "वीआईपी रोड (बाईं लेन) पर वापस • ईंधन भरा");
+  if (activeDistrict === "kolar") {
+    vehicle.x = -6.5; vehicle.z = 12; vehicle.heading = 0; vehicle.speed = 0;
+    human.x = -14.5; human.z = 12; human.heading = 0;
+    fuel = 100;
+    showToast("info", "Returned to Kolar Main Rd • Fuel refilled", "कोलार रोड पर वापस • ईंधन भरा");
+  } else {
+    vehicle.x = -28; vehicle.z = 8.6; vehicle.heading = -Math.PI / 2; vehicle.speed = 0;
+    human.x = -28; human.z = 4.2; human.heading = -Math.PI / 2;
+    fuel = 100;
+    showToast("info", "Returned to VIP Road (left lane) • Fuel refilled", "वीआईपी रोड (बाईं लेन) पर वापस • ईंधन भरा");
+  }
 }
 
 function checkMissionProgress() {
@@ -781,6 +836,87 @@ setInterval(() => weatherService.fetchLive(true).then(applyEnvironment), 12 * 60
 // --- Map Drawing (shared roadGraph + A* route) ---
 function drawRoadMap(ctx, w, h, target, routePoints, showLabels = false) {
   ctx.clearRect(0, 0, w, h);
+
+  if (activeDistrict === "kolar") {
+    // Dedicated Kolar Road (Bhopal) map
+    ctx.fillStyle = "#162620";
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle residential colony blocks
+    ctx.fillStyle = "rgba(30, 58, 46, 0.72)";
+    for (const [bx, by, bw, bh] of [
+      [0.14, 0.14, 0.3, 0.2], [0.56, 0.14, 0.3, 0.2],
+      [0.14, 0.42, 0.3, 0.2], [0.56, 0.42, 0.3, 0.2],
+      [0.14, 0.68, 0.3, 0.18], [0.56, 0.68, 0.3, 0.18],
+    ]) {
+      ctx.beginPath(); ctx.roundRect(w * bx, h * by, w * bw, h * bh, 8); ctx.fill();
+    }
+    // Southern Kerwa / Kolar green hills band
+    ctx.fillStyle = "#1f4d2e";
+    ctx.fillRect(0, h * 0.87, w, h * 0.13);
+
+    const toX = (wx) => ((wx + 145) / 290) * w;
+    const toY = (wz) => ((wz + 165) / 330) * h;
+
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = showLabels ? 8 : 5;
+    ctx.lineCap = "round";
+    for (const [a, b] of KOLAR_EDGES) {
+      const na = KOLAR_NODES[a], nb = KOLAR_NODES[b];
+      ctx.beginPath();
+      ctx.moveTo(toX(na.x), toY(na.z));
+      ctx.lineTo(toX(nb.x), toY(nb.z));
+      ctx.stroke();
+    }
+    // Highlight Bima Kunj roundabout
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.arc(toX(0), toY(-40), showLabels ? 8 : 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (routePoints && routePoints.length > 1) {
+      ctx.save();
+      ctx.shadowColor = "#22d3ee";
+      ctx.shadowBlur = showLabels ? 12 : 6;
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = showLabels ? 6 : 3.5;
+      ctx.beginPath();
+      ctx.moveTo(toX(routePoints[0].x), toY(routePoints[0].z));
+      for (let i = 1; i < routePoints.length; i++) ctx.lineTo(toX(routePoints[i].x), toY(routePoints[i].z));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (showLabels) {
+      const pill = (txt, px, py) => {
+        ctx.font = "bold 11px system-ui, sans-serif";
+        const tw = ctx.measureText(txt).width + 14;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.5)";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(px - tw / 2, py - 10, tw, 20, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#f8fafc"; ctx.textAlign = "center"; ctx.fillText(txt, px, py + 4);
+      };
+      pill("Sarvdharm", toX(0), toY(-120) - 16);
+      pill("Bima Kunj", toX(0), toY(-40) - 18);
+      pill("Mandakini", toX(0), toY(45) - 16);
+      pill("Kolar Dam Rd", toX(0), toY(125) + 18);
+      pill("Lalita Nagar", toX(-105), toY(-40) - 16);
+      pill("Supermarket", toX(105), toY(-40) - 16);
+      pill("Hospital", toX(105), toY(-120) - 16);
+      pill("Petrol Pump", toX(105), toY(45) + 18);
+    }
+
+    if (target) {
+      ctx.fillStyle = mission?.stage === "dropoff" ? "#10b981" : mission ? "#f59e0b" : "#38bdf8";
+      ctx.beginPath(); ctx.arc(toX(target.x), toY(target.z), showLabels ? 8 : 5, 0, Math.PI * 2); ctx.fill();
+    }
+    const px = playerMode === "driving" ? vehicle.x : human.x;
+    const pz = playerMode === "driving" ? vehicle.z : human.z;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(toX(px), toY(pz), showLabels ? 6 : 4, 0, Math.PI * 2); ctx.fill();
+    return;
+  }
 
   // Dark navy Bhopal base map (matches ref image 1)
   ctx.fillStyle = "#182436";
@@ -951,7 +1087,7 @@ function drawRoadMap(ctx, w, h, target, routePoints, showLabels = false) {
 function renderPoiList(filter = "") {
   const q = filter.trim().toLowerCase();
   poiList.innerHTML = "";
-  MAP_POIS.filter((p) => !q || p.nameEn.toLowerCase().includes(q) || p.nameHi.includes(q)).forEach((poi) => {
+  activePois().filter((p) => !q || p.nameEn.toLowerCase().includes(q) || p.nameHi.includes(q)).forEach((poi) => {
     const btn = document.createElement("button");
     btn.className = "poi-item";
     btn.innerHTML = `${poi.nameEn}<small>${poi.nameHi}</small>`;
@@ -970,10 +1106,10 @@ function updateGps() {
   const px = playerMode === "driving" ? vehicle.x : human.x;
   const pz = playerMode === "driving" ? vehicle.z : human.z;
   const ph = playerMode === "driving" ? vehicle.heading : human.heading;
-  const target = mission ? (mission.stage === "pickup" ? mission.pickup : mission.dropoff) : customWaypoint || STOPS[0];
+  const target = mission ? (mission.stage === "pickup" ? mission.pickup : mission.dropoff) : customWaypoint || activeStops()[0];
   const hasActiveTarget = Boolean(mission || customWaypoint);
 
-  const route = computeRoute(px, pz, target.x, target.z);
+  const route = activeRoute(px, pz, target.x, target.z);
   const dx = target.x - px;
   const dz = target.z - pz;
   const directDistM = Math.round(Math.hypot(dx, dz) * 2);
@@ -987,7 +1123,7 @@ function updateGps() {
   gpsArrow.style.transform = `rotate(${deg.toFixed(1)}deg)`;
 
   if (!hasActiveTarget) {
-    gpsTitle.textContent = "VIP Road • Boat Club";
+    gpsTitle.textContent = activeDistrict === "kolar" ? "Kolar Road • Bima Kunj" : "VIP Road • Boat Club";
     gpsDist.textContent = "Set a destination or Start Fare";
     gpsArrow.style.color = "#38bdf8";
   } else if (directDistM <= 26) {
@@ -1370,7 +1506,9 @@ function animate(now) {
     vehicle.z += -Math.cos(vehicle.heading) * vehicle.speed * dt;
     const res = resolveCollisions(vehicle.x, vehicle.z, currentSpec.colRadius, false, true);
     vehicle.x = Math.max(-CONFIG.worldHalfX, Math.min(CONFIG.worldHalfX, res.x));
-    vehicle.z = Math.max(4.8, Math.min(CONFIG.worldMaxZ, res.z));
+    const zMin = activeDistrict === "kolar" ? -155 : 4.8;
+    const zMax = activeDistrict === "kolar" ? 155 : CONFIG.worldMaxZ;
+    vehicle.z = Math.max(zMin, Math.min(zMax, res.z));
     if (res.hit) vehicle.speed *= 0.42;
 
     const targetLean = steerDir * Math.min(1, Math.abs(vehicle.speed) / 28) * currentSpec.leanMax;
@@ -1397,7 +1535,9 @@ function animate(now) {
         const res = resolveCollisions(nx, nz, 1.0, true, true);
         const clampedX = Math.max(-CONFIG.worldHalfX, Math.min(CONFIG.worldHalfX, res.x));
         const onPier = Math.abs(clampedX + 14) < 12.5;
-        const clampedZ = Math.max(onPier ? -39 : 2.0, Math.min(CONFIG.worldMaxZ, res.z));
+        const clampedZ = activeDistrict === "kolar"
+          ? Math.max(-155, Math.min(155, res.z))
+          : Math.max(onPier ? -39 : 2.0, Math.min(CONFIG.worldMaxZ, res.z));
         return { x: clampedX, z: clampedZ };
       }
     );
