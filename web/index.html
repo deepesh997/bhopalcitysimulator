@@ -19,28 +19,91 @@
   <div id="app">
     <canvas id="game-canvas"></canvas>
 
-    <!-- Start Overlay -->
+    <!-- Start Overlay — Iconic Bhopal Auto-Art Backplate (inspired by Indian truck/auto art) -->
     <div id="start-overlay" class="overlay">
-      <div class="start-card">
-        <div class="badge">LIVE BHOPAL • REAL IST TIME &amp; WEATHER</div>
-        <h1>Bhopal City Simulator</h1>
-        <p class="hi-title">भोपाल सिटी सिम्युलेटर</p>
-        <p class="desc">Drive your sculpted yellow-green MP-04 auto-rickshaw along Upper Lake (Bhojtal) &amp; VIP Road with real Bhopal time, live Open-Meteo weather, A* GPS routing, traffic signals, and free-roaming residents.</p>
-        <div class="name-entry">
-          <label for="player-name-input">Enter Your Name • अपना नाम लिखें</label>
-          <input id="player-name-input" type="text" maxlength="20" placeholder="e.g. Deepesh, Rahul, Priya..." autocomplete="name" />
-          <div id="name-error" class="name-error hidden">Please enter your name to start • खेलने के लिए नाम लिखें</div>
+      <div class="start-card auto-art-card">
+        <!-- Cream Bhopal Map Preview Window (like an auto rear windshield) -->
+        <div class="art-windshield">
+          <svg viewBox="0 0 600 180" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="600" height="180" fill="#f3e6c8" />
+            <!-- Upper Lake (Bhojtal) -->
+            <path d="M0,0 L310,0 Q290,82 195,94 Q88,108 0,72 Z" fill="#8bb9c0" />
+            <!-- Lower Lake & Shahpura Lake -->
+            <ellipse cx="368" cy="76" rx="28" ry="18" fill="#8bb9c0" />
+            <ellipse cx="476" cy="140" rx="34" ry="26" fill="#8bb9c0" />
+            <!-- Van Vihar green forest -->
+            <rect x="26" y="88" width="110" height="68" rx="16" fill="#88b378" opacity="0.65" />
+            <!-- Connected Bhopal roads -->
+            <path d="M90,94 L500,94 M195,94 L195,165 M368,94 L368,155 M500,32 L500,145 M140,136 L500,136" stroke="#d8c39b" stroke-width="5" stroke-linecap="round" fill="none" />
+            <!-- Landmark dots & bilingual labels -->
+            <circle cx="195" cy="94" r="4.5" fill="#dc2626" /><text x="195" y="84" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">बोट क्लब Boat Club</text>
+            <text x="115" y="42" text-anchor="middle" font-size="13" font-style="italic" font-weight="700" fill="#164e63">बड़ा तालाब Upper Lake</text>
+            <circle cx="368" cy="94" r="4" fill="#dc2626" /><text x="368" y="109" text-anchor="middle" font-size="10" font-weight="700" fill="#1e293b">न्यू मार्केट New Market</text>
+            <circle cx="500" cy="94" r="4" fill="#dc2626" /><text x="500" y="84" text-anchor="middle" font-size="10" font-weight="700" fill="#1e293b">एमपी नगर MP Nagar</text>
+            <circle cx="195" cy="156" r="4" fill="#dc2626" /><text x="195" y="171" text-anchor="middle" font-size="10" font-weight="700" fill="#1e293b">कोलार रोड Kolar Rd</text>
+            <circle cx="80" cy="122" r="4" fill="#166534" /><text x="80" y="113" text-anchor="middle" font-size="10" font-weight="700" fill="#14532d">वन विहार</text>
+          </svg>
         </div>
-        <button id="play-btn" class="btn-primary">Play Now • खेलना शुरू करें</button>
-        <div class="controls-hint">
-          <span><b>WASD</b> Drive / Walk</span>
-          <span><b>V</b> Vehicles</span>
-          <span><b>F</b> Exit / Board</span>
-          <span><b>C</b> Camera</span>
-          <span><b>M</b> Full Map</span>
-          <span><b>H</b> Horn</span>
+
+        <!-- Iconic Saffron-Yellow Auto Banner with Painted Lotuses -->
+        <div class="art-ribbon">
+          <div class="art-side-tag">
+            <b>वीआईपी रोड</b>
+            <span>VIP Road</span>
+          </div>
+          <svg class="art-lotus" viewBox="0 0 64 40" width="44" height="28" aria-hidden="true">
+            <path d="M32 4 Q42 18 32 34 Q22 18 32 4 Z" fill="#fef3c7" stroke="#18181b" stroke-width="2" />
+            <path d="M32 34 Q14 26 8 12 Q24 14 32 34 Z" fill="#dc2626" stroke="#18181b" stroke-width="2" />
+            <path d="M32 34 Q50 26 56 12 Q40 14 32 34 Z" fill="#dc2626" stroke="#18181b" stroke-width="2" />
+            <path d="M32 36 Q18 38 6 28 Q20 26 32 36 Z" fill="#15803d" stroke="#18181b" stroke-width="1.5" />
+            <path d="M32 36 Q46 38 58 28 Q44 26 32 36 Z" fill="#15803d" stroke="#18181b" stroke-width="1.5" />
+          </svg>
+          <div class="art-title-wrap">
+            <h1 class="art-hi-title">भोपाल ऑटो</h1>
+            <p class="art-en-sub">BHOPAL AUTO</p>
+          </div>
+          <svg class="art-lotus" viewBox="0 0 64 40" width="44" height="28" aria-hidden="true">
+            <path d="M32 4 Q42 18 32 34 Q22 18 32 4 Z" fill="#fef3c7" stroke="#18181b" stroke-width="2" />
+            <path d="M32 34 Q14 26 8 12 Q24 14 32 34 Z" fill="#dc2626" stroke="#18181b" stroke-width="2" />
+            <path d="M32 34 Q50 26 56 12 Q40 14 32 34 Z" fill="#dc2626" stroke="#18181b" stroke-width="2" />
+            <path d="M32 36 Q18 38 6 28 Q20 26 32 36 Z" fill="#15803d" stroke="#18181b" stroke-width="1.5" />
+            <path d="M32 36 Q46 38 58 28 Q44 26 32 36 Z" fill="#15803d" stroke="#18181b" stroke-width="1.5" />
+          </svg>
+          <div class="art-side-tag">
+            <b>MP 04</b>
+            <span>TA 1234</span>
+          </div>
         </div>
-        <p class="attrib-inline">Map data © OpenStreetMap contributors (ODbL 1.0) • Weather: Open-Meteo</p>
+
+        <!-- Dark Striped Bumper Bar: HORN [lamp] OK (Name + Play!) [lamp] PLEASE -->
+        <div class="art-bumper">
+          <div class="art-tassel left"><span></span></div>
+          <div class="art-tassel right"><span></span></div>
+          <div class="art-bumper-top">
+            <div class="art-lamp" aria-hidden="true"><i></i><b></b></div>
+            <span class="art-horn-text">HORN</span>
+            <div class="art-ok-badge">OK</div>
+            <span class="art-horn-text">PLEASE</span>
+            <div class="art-lamp" aria-hidden="true"><i></i><b></b></div>
+          </div>
+
+          <div class="name-entry art-name-entry">
+            <label for="player-name-input">Enter Your Name • अपना नाम लिखें</label>
+            <input id="player-name-input" type="text" maxlength="20" placeholder="e.g. Deepesh, Rahul, Priya..." autocomplete="name" />
+            <div id="name-error" class="name-error hidden">Please enter your name to start • खेलने के लिए नाम लिखें</div>
+          </div>
+          <button id="play-btn" class="btn-primary art-play-btn">Play Now • खेलना शुरू करें</button>
+
+          <div class="controls-hint">
+            <span><b>WASD</b> Drive / Walk</span>
+            <span><b>V</b> Vehicles</span>
+            <span><b>F</b> Exit / Swim</span>
+            <span><b>M</b> Big Map</span>
+            <span><b>T</b> Chat</span>
+            <span><b>♪</b> Radio</span>
+          </div>
+          <p class="attrib-inline">Map data © OpenStreetMap contributors (ODbL 1.0) • Live IST &amp; Weather: Open-Meteo</p>
+        </div>
       </div>
     </div>
 
@@ -67,7 +130,7 @@
         <span id="ist-clock">--:-- IST</span>
         <span id="weather-badge">⛅ --°C</span>
       </div>
-      <canvas id="minimap" width="156" height="122"></canvas>
+      <canvas id="minimap" width="136" height="136"></canvas>
       <div class="mini-actions">
         <button id="map-btn" class="btn-mini" title="Full Map (M)">Map</button>
         <button id="chat-btn" class="btn-mini" title="Player Chat (T)">Chat</button>

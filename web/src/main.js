@@ -1084,12 +1084,12 @@ function drawRoadMap(ctx, w, h, target, routePoints, showLabels = false) {
     return;
   }
 
-  // Dark navy Bhopal base map (matches ref image 1)
-  ctx.fillStyle = "#182436";
+  // Warm cream vintage Bhopal map palette (Mumbai Auto inspired!)
+  ctx.fillStyle = showLabels ? "#182436" : "#f3e6c8";
   ctx.fillRect(0, 0, w, h);
 
-  // Upper Lake (Bhojtal — deep teal water)
-  ctx.fillStyle = "#0e5a6d";
+  // Upper Lake (Bhojtal — calm coastal teal)
+  ctx.fillStyle = showLabels ? "#0e5a6d" : "#7cb0b8";
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(w * 0.54, 0);
@@ -1102,25 +1102,25 @@ function drawRoadMap(ctx, w, h, target, routePoints, showLabels = false) {
   const toY = (wz) => h * 0.14 + ((wz + 15) / 435) * (h * 0.8);
 
   // Lower Lake (Chhota Talab)
-  ctx.fillStyle = "#0e5a6d";
+  ctx.fillStyle = showLabels ? "#0e5a6d" : "#7cb0b8";
   ctx.beginPath();
   ctx.ellipse(toX(145), toY(68), w * 0.045, h * 0.05, 0.2, 0, Math.PI * 2);
   ctx.fill();
 
   // Shahpura Lake (South-East)
-  ctx.fillStyle = "#0e7490";
+  ctx.fillStyle = showLabels ? "#0e7490" : "#7cb0b8";
   ctx.beginPath();
   ctx.ellipse(toX(275), toY(325), w * 0.06, h * 0.085, 0.1, 0, Math.PI * 2);
   ctx.fill();
 
   // Van Vihar National Park lush green peninsula (West)
-  ctx.fillStyle = "#1f4d2e";
+  ctx.fillStyle = showLabels ? "#1f4d2e" : "#88b378";
   ctx.beginPath();
   ctx.roundRect(toX(-365), toY(30), w * 0.18, h * 0.44, 14);
   ctx.fill();
 
   // Subtle city street grid blocks
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+  ctx.strokeStyle = showLabels ? "rgba(148, 163, 184, 0.14)" : "rgba(130, 102, 66, 0.22)";
   ctx.lineWidth = 1;
   for (let gx = 20; gx < w; gx += 26) {
     ctx.beginPath(); ctx.moveTo(gx, h * 0.18); ctx.lineTo(gx, h); ctx.stroke();
@@ -1130,7 +1130,7 @@ function drawRoadMap(ctx, w, h, target, routePoints, showLabels = false) {
   }
 
   // Drivable BIG BHOPAL road network
-  ctx.strokeStyle = "#cbd5e1";
+  ctx.strokeStyle = showLabels ? "#cbd5e1" : "#ffffff";
   ctx.lineWidth = showLabels ? 6.5 : 3.5;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
