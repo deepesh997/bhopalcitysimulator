@@ -115,7 +115,10 @@
     <div id="chat-panel" class="hud-card chat-panel hidden">
       <div class="chat-header">
         <span>Live Chat • चैट</span>
-        <button id="chat-close-btn" class="btn-mini close-x">✕</button>
+        <div style="display:flex;gap:4px;">
+          <button id="voice-btn" class="btn-mini" title="Toggle Spoken Voice (TTS)">🔊</button>
+          <button id="chat-close-btn" class="btn-mini close-x">✕</button>
+        </div>
       </div>
       <div id="chat-messages" class="chat-messages"></div>
       <div class="chat-quick">

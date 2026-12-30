@@ -23,6 +23,7 @@ import { MultiplayerService } from "./multiplayerService.js";
 import { TimeService } from "./timeService.js";
 import { WeatherService } from "./weatherService.js";
 import { AudioService } from "./audioService.js";
+import { SpeechService } from "./speechService.js";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
 import { buildKolarWorld } from "./kolarMap.js";
@@ -35,6 +36,7 @@ const profile = loadProfile();
 const timeService = new TimeService();
 const weatherService = new WeatherService();
 const audioService = new AudioService();
+const speechService = new SpeechService();
 
 // --- Core State ---
 let started = false;
@@ -89,6 +91,7 @@ const mapBtn = $("map-btn");
 const chatBtn = $("chat-btn");
 const chatPanel = $("chat-panel");
 const chatCloseBtn = $("chat-close-btn");
+const voiceBtn = $("voice-btn");
 const chatMessages = $("chat-messages");
 const chatForm = $("chat-form");
 const chatInput = $("chat-input");
@@ -437,6 +440,11 @@ function toggleChatPanel(forceOpen) {
 
 chatBtn?.addEventListener("click", () => toggleChatPanel());
 chatCloseBtn?.addEventListener("click", () => toggleChatPanel(false));
+voiceBtn?.addEventListener("click", () => {
+  speechService.setEnabled(!speechService.enabled);
+  voiceBtn.textContent = speechService.enabled ? "🔊" : "🔇";
+  showToast("info", speechService.enabled ? "Voice speech ON" : "Voice speech OFF", speechService.enabled ? "आवाज़ चालू है" : "आवाज़ बंद है");
+});
 chatForm?.addEventListener("submit", (e) => {
   e.preventDefault();
   const text = (chatInput?.value || "").trim();
@@ -472,13 +480,26 @@ const multiplayer = new MultiplayerService({
   onPeersChange: () => updateProfileUI(),
   onChat: (msg) => {
     appendChatMessage(msg.name, msg.text, "peer");
+    speechService.speak(`${msg.name} says ${msg.text}`, { role: "peer" });
     if (started && chatPanel?.classList.contains("hidden")) {
       showToast("info", `${msg.name}: ${msg.text}`, `${msg.name}: ${msg.text}`);
     }
   },
 });
 
-// --- Iconic Fan-Tribute NPCs: Motu & Patlu (visible in BOTH VIP Road & Kolar Road!) ---
+// --- Upper Lake Swimming Ripple Ring ---
+let isSwimming = false;
+let wasSwimming = false;
+const swimRipple = new THREE.Mesh(
+  new THREE.RingGeometry(0.95, 1.45, 24),
+  new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+);
+swimRipple.rotation.x = -Math.PI / 2;
+swimRipple.position.y = -0.35;
+swimRipple.visible = false;
+scene.add(swimRipple);
+
+// --- Motu & Patlu gentle wave + proximity iconic dialogue triggers ---
 const MOTU_LINES = [
   ["Motu: Khali pet mere dimaag ki batti nahi jalti!", "मोटू: खाली पेट मेरे दिमाग की बत्ती नहीं जलती!"],
   ["Motu: Patlu, mujhe garam-garam samosa chahiye!", "मोटू: पतलू, मुझे गरम-गरम समोसा चाहिए!"],
@@ -1635,13 +1656,38 @@ function animate(now) {
       (nx, nz) => {
         const res = resolveCollisions(nx, nz, 1.0, true, true);
         const clampedX = Math.max(-CONFIG.worldHalfX, Math.min(CONFIG.worldHalfX, res.x));
-        const onPier = Math.abs(clampedX + 14) < 12.5;
         const clampedZ = activeDistrict === "kolar"
           ? Math.max(-155, Math.min(155, res.z))
-          : Math.max(onPier ? -39 : 2.0, Math.min(CONFIG.worldMaxZ, res.z));
+          : Math.max(-72, Math.min(CONFIG.worldMaxZ, res.z)); // Swim out into Upper Lake!
         return { x: clampedX, z: clampedZ };
       }
     );
+    // Check whether walking player is inside Upper Lake (and not on the Boat Club wooden pier)
+    const onPierNow = Math.abs(human.x + 14) < 12.5 && human.z > -40;
+    isSwimming = activeDistrict === "vip" && human.z < 0.2 && !onPierNow;
+    if (isSwimming && !wasSwimming) {
+      showToast("info", "Swimming in Upper Lake (Bhojtal)!", "बड़े तालाब में तैर रहे हैं!");
+    }
+    wasSwimming = isSwimming;
+    if (isSwimming) {
+      const bob = Math.sin(elapsedSec * 4.2) * 0.14;
+      characterCtrl.root.position.y = -1.05 + bob;
+      playerMesh.rotation.x = dir !== 0 ? 0.52 : 0.12;
+      const ud = playerMesh.userData;
+      if (ud.armL && ud.armR) {
+        const stroke = elapsedSec * (dir !== 0 ? 6.5 : 2.2);
+        ud.armL.rotation.x = -1.2 + Math.sin(stroke) * 0.9;
+        ud.armR.rotation.x = -1.2 - Math.sin(stroke) * 0.9;
+      }
+      swimRipple.visible = true;
+      swimRipple.position.set(human.x, -0.32, human.z);
+      const rs = 1 + ((elapsedSec * 1.4) % 1) * 1.35;
+      swimRipple.scale.set(rs, rs, 1);
+      swimRipple.material.opacity = 0.65 * (1 - ((elapsedSec * 1.4) % 1));
+    } else {
+      playerMesh.rotation.x = 0;
+      swimRipple.visible = false;
+    }
     jumpQueued = false;
     autoMesh.position.set(vehicle.x, 0.3, vehicle.z);
     autoMesh.rotation.y = vehicle.heading;
@@ -1698,10 +1744,10 @@ function animate(now) {
       camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
       camera.updateProjectionMatrix();
     } else {
-      speedVal.textContent = "WALK";
-      gearVal.textContent = "👣";
-      camera.position.lerp(new THREE.Vector3(human.x + Math.sin(human.heading) * 11.5, 6.2, human.z + Math.cos(human.heading) * 11.5), 1 - Math.pow(0.012, dt));
-      camera.lookAt(human.x - Math.sin(human.heading) * 4, 2.6, human.z - Math.cos(human.heading) * 4);
+      speedVal.textContent = isSwimming ? "SWIM" : "WALK";
+      gearVal.textContent = isSwimming ? "🌊" : "👣";
+      camera.position.lerp(new THREE.Vector3(human.x + Math.sin(human.heading) * 11.5, isSwimming ? 5.2 : 6.2, human.z + Math.cos(human.heading) * 11.5), 1 - Math.pow(0.012, dt));
+      camera.lookAt(human.x - Math.sin(human.heading) * 4, isSwimming ? 0.8 : 2.6, human.z - Math.cos(human.heading) * 4);
     }
 
     checkMissionProgress();
@@ -1722,6 +1768,10 @@ function animate(now) {
         lastToonDialogueAt = now;
         showToast("info", en, hi);
         appendChatMessage(tp.name, en.replace(`${tp.name}: `, ""), "toon");
+        speechService.speak(hi.replace(/^[^:]+:\s*/, ""), {
+          role: tp.name.toLowerCase(),
+          preferHindi: true,
+        });
       }
     }
 

@@ -12,9 +12,12 @@ const RAGAS = {
   bhupali: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33],
   // Raga Yaman flavor in C4
   yaman: [261.63, 293.66, 329.63, 369.99, 392.0, 440.0, 493.88, 523.25],
+  // Nostalgic classic Bollywood / Pahadi vintage radio scale (G4 major pentatonic / Pahadi feel)
+  pahadi: [392.0, 440.0, 493.88, 587.33, 659.25, 587.33, 493.88, 440.0],
 };
 
 export const MUSIC_MODES = [
+  { id: "vintage", label: "Purane Gaane", hi: "पुराने ज़माने के गाने" },
   { id: "bansuri", label: "Bansuri", hi: "बांसुरी" },
   { id: "sitar", label: "Sitar", hi: "सितार" },
   { id: "beats", label: "Tabla Beats", hi: "तबला बीट्स" },
@@ -219,10 +222,70 @@ export class AudioService {
     osc.stop(now + 0.26);
   }
 
+  _playHarmoniumChord(freqs, dur = 1.5, vol = 0.042) {
+    if (!this.ctx || !this.musicBus) return;
+    const now = this.ctx.currentTime;
+    const f = this.ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.frequency.value = 680; // Warm vintage 1960s AM-radio tone
+    f.Q.value = 0.9;
+    f.connect(this.musicBus);
+    for (const freq of freqs) {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.18);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(g);
+      g.connect(f);
+      osc.start(now);
+      osc.stop(now + dur + 0.05);
+    }
+  }
+
+  _playVintageLead(freq, dur = 0.8, vol = 0.085) {
+    if (!this.ctx || !this.musicBus) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const filt = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(freq, now);
+    filt.type = "bandpass";
+    filt.frequency.value = 1150;
+    filt.Q.value = 1.4;
+    // Gentle nostalgic string vibrato
+    const lfo = this.ctx.createOscillator();
+    const lfoG = this.ctx.createGain();
+    lfo.frequency.value = 5.2;
+    lfoG.gain.value = freq * 0.009;
+    lfo.connect(lfoG);
+    lfoG.connect(osc.frequency);
+    lfo.start(now);
+    lfo.stop(now + dur + 0.05);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(filt);
+    filt.connect(g);
+    g.connect(this.musicBus);
+    osc.start(now);
+    osc.stop(now + dur + 0.05);
+  }
+
   _startSequencer() {
     if (this.musicTimer) return;
     const patternBansuri = [0, 1, 2, 3, 2, 1, 3, 4, 5, 4, 3, 2, 1, 0, -1, 2];
     const patternSitar = [0, 2, 4, 3, 5, 4, 2, 1, 3, 5, 6, 4, 2, 0, 1, 3];
+    const patternVintage = [0, 2, 3, 4, 3, 2, 1, 2, 0, 1, 2, 3, 2, 1, 0, -1];
+    const vintageChords = [
+      [196.0, 246.94, 293.66], // G major
+      [164.81, 196.0, 246.94], // E minor
+      [220.0, 261.63, 329.63], // A minor
+      [146.83, 220.0, 293.66], // D sus/5
+    ];
 
     this.musicTimer = setInterval(() => {
       if (!this.ctx || this.ctx.state !== "running" || this.muted) return;
@@ -230,7 +293,17 @@ export class AudioService {
       if (mode === "off") return;
 
       const s = this.step++;
-      if (mode === "bansuri") {
+      if (mode === "vintage") {
+        // Classic 1960s-70s Bollywood radio feel: harmonium chord + warm mandolin/strings + soft dholak
+        if (s % 4 === 0) {
+          this._playHarmoniumChord(vintageChords[(s / 4) % vintageChords.length], 1.75, 0.045);
+          this._playTabla(true, 0.14);
+        } else if (s % 2 === 1) {
+          this._playTabla(false, 0.08);
+        }
+        const idx = patternVintage[s % patternVintage.length];
+        if (idx >= 0) this._playVintageLead(RAGAS.pahadi[idx], 0.72, 0.085);
+      } else if (mode === "bansuri") {
         // Gentle unhurried flute melody over tanpura drone
         if (s % 2 === 0) {
           const idx = patternBansuri[(s / 2) % patternBansuri.length];
