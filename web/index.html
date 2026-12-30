@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Bhopal City Simulator • भोपाल सिटी सिम्युलेटर</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230f172a' stroke='%23f59e0b' stroke-width='4'/%3E%3Ctext x='32' y='42' font-size='32' text-anchor='middle'%3E%F0%9F%9B%BA%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
     {
@@ -130,7 +132,11 @@
         <span id="ist-clock">--:-- IST</span>
         <span id="weather-badge">⛅ --°C</span>
       </div>
-      <canvas id="minimap" width="136" height="136"></canvas>
+      <div class="mini-map-stack">
+        <div id="ofm-minimap" class="ofm-minimap hidden"></div>
+        <div id="ofm-mini-arrow" class="ofm-mini-arrow" aria-hidden="true">▲</div>
+        <canvas id="minimap" width="136" height="136"></canvas>
+      </div>
       <div class="mini-actions">
         <button id="map-btn" class="btn-mini" title="Full Map (M)">Map</button>
         <button id="chat-btn" class="btn-mini" title="Player Chat (T)">Chat</button>
@@ -241,7 +247,10 @@
           <button id="map-close-btn" class="btn-mini close-x">✕</button>
         </div>
         <div class="map-body">
-          <canvas id="full-map" width="600" height="400"></canvas>
+          <div class="full-map-stack">
+            <div id="ofm-full-map" class="ofm-full-map"></div>
+            <canvas id="full-map" class="hidden" width="600" height="400"></canvas>
+          </div>
           <div class="poi-panel">
             <input id="map-search" type="text" placeholder="Search landmark / जगह खोजें..." />
             <div id="poi-list" class="poi-list"></div>

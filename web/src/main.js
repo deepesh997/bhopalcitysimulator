@@ -26,6 +26,7 @@ import { TimeService } from "./timeService.js";
 import { WeatherService } from "./weatherService.js";
 import { AudioService } from "./audioService.js?v=desi1";
 import { SpeechService } from "./speechService.js?v=motu2";
+import { OpenFreeMapService } from "./openFreeMapService.js?v=ofm1";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=big1";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
 import { buildKolarWorld } from "./kolarMap.js";
@@ -39,6 +40,7 @@ const timeService = new TimeService();
 const weatherService = new WeatherService();
 const audioService = new AudioService();
 const speechService = new SpeechService();
+const openFreeMap = new OpenFreeMapService();
 
 // --- Core State ---
 let started = false;
@@ -87,6 +89,9 @@ const gpsDist = $("gps-dist");
 const minimapWrap = $("minimap-wrap");
 const minimap = $("minimap");
 const mmCtx = minimap.getContext("2d");
+const ofmMiniEl = $("ofm-minimap");
+const ofmMiniArrow = $("ofm-mini-arrow");
+const ofmFullEl = $("ofm-full-map");
 const istClock = $("ist-clock");
 const weatherBadge = $("weather-badge");
 const mapBtn = $("map-btn");
@@ -1290,8 +1295,9 @@ function renderPoiList(filter = "") {
     btn.className = "poi-item";
     btn.innerHTML = `${poi.nameEn}<small>${poi.nameHi}</small>`;
     btn.addEventListener("click", () => {
-      customWaypoint = { x: poi.x, z: poi.z, nameEn: poi.nameEn, nameHi: poi.nameHi };
+      customWaypoint = { id: poi.id, x: poi.x, z: poi.z, nameEn: poi.nameEn, nameHi: poi.nameHi };
       updateBeaconVisual();
+      openFreeMap.flyToLandmark(poi.id, poi.x, poi.z);
       mapModal.classList.add("hidden");
       showToast("info", `Waypoint set: ${poi.nameEn}`, `रास्ता सेट: ${poi.nameHi}`);
     });
@@ -1311,6 +1317,11 @@ function updateGps() {
   if (roadNameInd && route.roadName) {
     roadNameInd.textContent = route.roadName;
   }
+  if (ofmMiniArrow) {
+    const headingDeg = (-ph * 180) / Math.PI;
+    ofmMiniArrow.style.transform = `translate(-50%, -50%) rotate(${headingDeg.toFixed(1)}deg)`;
+  }
+  openFreeMap.update(px, pz, mission || customWaypoint ? target : null, multiplayer.getPeers(), activeDistrict);
   const dx = target.x - px;
   const dz = target.z - pz;
   const directDistM = Math.round(Math.hypot(dx, dz) * 2);
@@ -1423,7 +1434,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyF" || e.code === "KeyE") togglePlayerMode();
   if (e.code === "KeyC") cycleCamera();
   if (e.code === "KeyV") { garageModal.classList.toggle("hidden"); mapModal.classList.add("hidden"); settingsModal.classList.add("hidden"); }
-  if (e.code === "KeyM") { mapModal.classList.toggle("hidden"); garageModal.classList.add("hidden"); settingsModal.classList.add("hidden"); }
+  if (e.code === "KeyM") { toggleMapModal(); garageModal.classList.add("hidden"); settingsModal.classList.add("hidden"); }
   if (e.code === "KeyT") { e.preventDefault(); toggleChatPanel(); }
   if (e.code === "Escape") { mapModal.classList.add("hidden"); garageModal.classList.add("hidden"); settingsModal.classList.add("hidden"); toggleChatPanel(false); }
   if (e.code === "KeyR") resetVehicle();
@@ -1472,6 +1483,7 @@ function startGame() {
   }
   startOverlay.classList.add("hidden");
   for (const el of [walletCard, gpsCard, minimapWrap, jobBar, speedPill]) el.classList.remove("hidden");
+  openFreeMap.initMiniMap(ofmMiniEl, minimap);
   syncTouchVisibility();
   updateProfileUI();
   updateJobUI();
@@ -1538,7 +1550,24 @@ garageCloseBtn.addEventListener("click", () => garageModal.classList.add("hidden
 modeBtn.addEventListener("click", togglePlayerMode);
 camBtn.addEventListener("click", cycleCamera);
 hornBtn.addEventListener("click", () => audioService.playHorn());
-mapBtn.addEventListener("click", () => mapModal.classList.toggle("hidden"));
+function toggleMapModal() {
+  const willOpen = mapModal.classList.contains("hidden");
+  mapModal.classList.toggle("hidden");
+  if (willOpen) {
+    openFreeMap.initFullMap(ofmFullEl, (id, label) => {
+      const match = activePois().find((p) => p.id === id);
+      if (match) {
+        customWaypoint = { id: match.id, x: match.x, z: match.z, nameEn: match.nameEn, nameHi: match.nameHi };
+        updateBeaconVisual();
+        mapModal.classList.add("hidden");
+        showToast("info", `Waypoint set: ${match.nameEn}`, `रास्ता सेट: ${match.nameHi}`);
+      } else {
+        showToast("info", `Viewing ${label}`, label);
+      }
+    });
+  }
+}
+mapBtn.addEventListener("click", toggleMapModal);
 mapCloseBtn.addEventListener("click", () => mapModal.classList.add("hidden"));
 mapSearch.addEventListener("input", () => renderPoiList(mapSearch.value));
 settingsBtn.addEventListener("click", () => settingsModal.classList.toggle("hidden"));
