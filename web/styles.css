@@ -593,10 +593,66 @@ html, body, #app {
   .footer-attrib { display: none; }
 }
 
-@media (max-height: 500px) {
-  #gps-card { top: max(8px, env(safe-area-inset-top)); min-width: 180px; }
+@media (max-height: 520px) and (orientation: landscape) {
+  #wallet-card {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    min-width: 112px;
+    padding: 5px 10px;
+  }
+  .cash { font-size: 16px; }
+  .meta { font-size: 10px; }
+
+  #gps-card {
+    top: max(6px, env(safe-area-inset-top));
+    min-width: 190px;
+    max-width: 38vw;
+    padding: 5px 10px;
+  }
+  .gps-arrow { width: 26px; height: 26px; font-size: 18px; }
+  .gps-title { font-size: 11.5px; max-width: 180px; }
+  .gps-dist { font-size: 10px; }
+
+  #minimap-wrap {
+    top: max(6px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    padding: 4px 6px;
+    gap: 3px;
+  }
   #minimap { display: none; }
-  .touch-controls { bottom: max(70px, calc(env(safe-area-inset-bottom) + 62px)); }
-  .touch-btn { width: 52px; height: 52px; }
+  .env-strip { font-size: 9.5px; }
+  .btn-mini { min-height: 24px; padding: 2px 5px; font-size: 9.5px; }
+
+  .toast {
+    top: max(56px, calc(env(safe-area-inset-top) + 50px));
+    padding: 5px 12px;
+    font-size: 11px;
+  }
+
+  #job-bar {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    padding: 4px 6px;
+    gap: 5px;
+    border-radius: 10px;
+  }
   .job-text { display: none; }
+  .job-buttons { gap: 4px; }
+  .btn-secondary { min-width: 44px; min-height: 38px; padding: 3px 6px; font-size: 10px; }
+  .btn-sm { min-width: 68px; min-height: 38px; padding: 3px 7px; font-size: 10px; }
+
+  .touch-controls {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    padding: 0 max(12px, env(safe-area-inset-left));
+  }
+  .touch-btn { width: 54px; height: 54px; font-size: 20px; }
+
+  #speed-pill {
+    bottom: max(72px, calc(env(safe-area-inset-bottom) + 64px));
+    right: max(12px, env(safe-area-inset-right));
+    min-width: 88px;
+    padding: 4px 8px;
+  }
+  #speed-val { font-size: 16px; }
+  .status-dots { font-size: 9px; margin-top: 3px; }
+  .footer-attrib { display: none; }
 }

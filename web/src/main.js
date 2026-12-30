@@ -839,7 +839,8 @@ function syncTouchVisibility() {
   if (!started) return;
   const isMobile =
     (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
-    window.innerWidth <= 820;
+    window.innerWidth <= 920 ||
+    window.innerHeight <= 520;
   touchControls.classList.toggle("hidden", !isMobile);
 }
 window.addEventListener("keydown", (e) => {
@@ -869,6 +870,10 @@ document.querySelectorAll(".touch-btn").forEach((btn) => {
 playBtn.addEventListener("click", () => {
   started = true;
   audioService.unlock();
+  // Gently hint landscape orientation on mobile devices when supported
+  if (screen.orientation && typeof screen.orientation.lock === "function" && window.matchMedia("(pointer: coarse)").matches) {
+    screen.orientation.lock("landscape").catch(() => {});
+  }
   startOverlay.classList.add("hidden");
   for (const el of [walletCard, gpsCard, minimapWrap, jobBar, speedPill]) el.classList.remove("hidden");
   syncTouchVisibility();
