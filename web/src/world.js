@@ -1184,33 +1184,75 @@ export function buildAutoRickshaw() {
   return auto;
 }
 
+function makeExtrudedCarBody(profilePts, width, mat) {
+  const shape = new THREE.Shape();
+  shape.moveTo(profilePts[0][0], profilePts[0][1]);
+  for (let i = 1; i < profilePts.length; i++) shape.lineTo(profilePts[i][0], profilePts[i][1]);
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.1, bevelSegments: 2 });
+  geo.center();
+  // Rotate so profile X maps to vehicle Z (length, front at -Z) and extrusion depth maps to X (width)
+  geo.rotateY(Math.PI / 2);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 export function buildNpcVehicle(kind) {
   const g = new THREE.Group();
   const tireMat = new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.9 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, metalness: 0.85, roughness: 0.2 });
   const addWheel = (wx, wz, r = 0.58) => {
+    const wg = new THREE.Group();
     const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.42, 16), tireMat);
     w.rotation.z = Math.PI / 2;
-    w.position.set(wx, r, wz);
-    g.add(w);
+    wg.add(w);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.52, r * 0.52, 0.45, 12), chromeMat);
+    rim.rotation.z = Math.PI / 2;
+    wg.add(rim);
+    wg.position.set(wx, r, wz);
+    g.add(wg);
   };
 
   if (kind === "bus") {
     g.add(makeContactShadow(2.4, 5.2, 0.35));
-    const body = makeBox(3.75, 3.45, 9.6, 0xdc2626, { castShadow: true, roughness: 0.48, metalness: 0.15 });
-    body.position.y = 2.35;
+    const body = makeBox(3.75, 3.35, 9.8, 0xc81e1e, { castShadow: true, roughness: 0.42, metalness: 0.2 });
+    body.position.y = 2.3;
     g.add(body);
-    const roof = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.88, 1.88, 9.4, 16, 1, false, 0, Math.PI),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 })
-    );
-    roof.rotation.z = Math.PI / 2;
-    roof.rotation.y = Math.PI / 2;
-    roof.scale.set(1, 0.25, 1);
-    roof.position.y = 4.05;
+    // Low cream side accent stripe
+    const stripe = makeBox(3.8, 0.42, 9.82, 0xfef3c7, { roughness: 0.35 });
+    stripe.position.y = 1.48;
+    g.add(stripe);
+    // Proper sleek low-profile extruded arched bus roof (NO sideways lump!)
+    const roofShape = new THREE.Shape();
+    roofShape.moveTo(-1.88, 0);
+    roofShape.quadraticCurveTo(0, 0.52, 1.88, 0);
+    roofShape.closePath();
+    const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 9.7, bevelEnabled: false });
+    roofGeo.translate(0, 0, -4.85);
+    const roof = new THREE.Mesh(roofGeo, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 }));
+    roof.position.y = 3.97;
+    roof.castShadow = true;
     g.add(roof);
-    const band = makeBox(3.82, 0.9, 8.8, 0x1e293b, { roughness: 0.25, metalness: 0.4 });
-    band.position.y = 2.9;
+    // Subtle rooftop AC unit
+    const acPod = makeBox(1.8, 0.32, 2.2, 0xe2e8f0, { roughness: 0.5 });
+    acPod.position.set(0, 4.42, 0.3);
+    g.add(acPod);
+    // Dark tinted window ribbon & front windshield
+    const band = makeBox(3.82, 1.05, 8.9, 0x16202e, { roughness: 0.14, metalness: 0.65 });
+    band.position.y = 2.95;
     g.add(band);
+    const frontWind = makeBox(3.35, 1.35, 0.14, 0x16202e, { roughness: 0.12, metalness: 0.7 });
+    frontWind.position.set(0, 2.9, -4.91);
+    g.add(frontWind);
+    // Headlights & tail lights
+    const hlMat = new THREE.MeshBasicMaterial({ color: 0xfff8cc });
+    const tlMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.2 });
+    for (const sx of [-1.25, 1.25]) {
+      const hl = makeBox(0.5, 0.28, 0.12, 0xfff8cc); hl.material = hlMat; hl.position.set(sx, 1.15, -4.92); g.add(hl);
+      const tl = makeBox(0.45, 0.55, 0.12, 0xef4444); tl.material = tlMat; tl.position.set(sx, 1.28, 4.92); g.add(tl);
+    }
     for (const [wx, wz] of [[-1.75, -3.1], [1.75, -3.1], [-1.75, 3.1], [1.75, 3.1]]) addWheel(wx, wz, 0.72);
   } else if (kind === "auto") {
     return buildAutoRickshaw();
@@ -1218,21 +1260,26 @@ export function buildNpcVehicle(kind) {
     g.add(makeContactShadow(2.0, 3.4, 0.32));
     const colors = [0xf1f5f9, 0x2563eb, 0xd97706, 0x475569, 0x059669];
     const col = colors[Math.floor(Math.random() * colors.length)];
-    const lower = makeBox(3.2, 1.0, 6.1, col, { castShadow: true, metalness: 0.45, roughness: 0.32 });
-    lower.position.y = 1.05;
-    g.add(lower);
-    const cabin = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.3, 1.55, 2.9, 14),
-      new THREE.MeshStandardMaterial({ color: col, metalness: 0.4, roughness: 0.35 })
-    );
-    cabin.rotation.x = Math.PI / 2;
-    cabin.scale.set(1.05, 1, 0.62);
-    cabin.position.set(0, 1.9, 0.2);
-    g.add(cabin);
-    const glass = makeBox(2.75, 0.65, 2.35, 0x1e293b, { roughness: 0.15, metalness: 0.5 });
-    glass.position.set(0, 1.92, 0.2);
-    g.add(glass);
-    for (const [wx, wz] of [[-1.5, -2.0], [1.5, -2.0], [-1.5, 2.0], [1.5, 2.0]]) addWheel(wx, wz, 0.56);
+    const paint = new THREE.MeshPhysicalMaterial({ color: col, metalness: 0.65, roughness: 0.24, clearcoat: 0.9, clearcoatRoughness: 0.08 });
+    // Sculpted side-profile hatchback/sedan silhouette (front nose at -Z)
+    const body = makeExtrudedCarBody([
+      [-3.15, 0.0], [3.15, 0.0], [3.1, 0.85], [2.25, 1.05], [1.45, 1.85], [-1.15, 1.88], [-1.95, 1.02], [-3.1, 0.72],
+    ], 2.95, paint);
+    body.position.y = 1.38;
+    g.add(body);
+    // Tinted side & front/rear windows
+    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x162231, roughness: 0.08, metalness: 0.5, clearcoat: 1.0 });
+    const sideWin = makeBox(3.2, 0.62, 2.35, 0x162231); sideWin.material = glassMat; sideWin.position.set(0, 1.86, -0.05); g.add(sideWin);
+    const windF = makeBox(2.55, 0.76, 0.14, 0x162231); windF.material = glassMat; windF.position.set(0, 1.82, -1.62); windF.rotation.x = 0.68; g.add(windF);
+    const windR = makeBox(2.5, 0.68, 0.14, 0x162231); windR.material = glassMat; windR.position.set(0, 1.82, 1.85); windR.rotation.x = -0.62; g.add(windR);
+    // Lights
+    const hlMat = new THREE.MeshBasicMaterial({ color: 0xfff8cc });
+    const tlMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.15 });
+    for (const sx of [-1.05, 1.05]) {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.22, 0.12), hlMat); hl.position.set(sx, 1.02, -3.22); g.add(hl);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.24, 0.12), tlMat); tl.position.set(sx, 1.15, 3.22); g.add(tl);
+    }
+    for (const [wx, wz] of [[-1.52, -2.0], [1.52, -2.0], [-1.52, 2.0], [1.52, 2.0]]) addWheel(wx, wz, 0.56);
   }
   return g;
 }

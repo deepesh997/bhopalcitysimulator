@@ -105,7 +105,7 @@ const hornBtn = $("horn-btn");
 const touchControls = $("touch-controls");
 const steerWheelWrap = $("steer-wheel-wrap");
 const steerWheelSvg = $("steer-wheel");
-const WHEEL_VEHICLES = new Set(["auto", "scooter", "bike", "hatchback", "suv", "bus", "ferrari"]);
+const WHEEL_VEHICLES = new Set(["auto", "tirrii", "scooter", "bike", "hatchback", "suv", "bus", "ferrari"]);
 const MAX_WHEEL_DEG = 110;
 let wheelActiveDrag = false;
 let wheelPointerId = null;
@@ -392,10 +392,11 @@ if (playerNameInput && profile.playerName) {
 
 const RIDER_MOUNTS = {
   auto:      { x: 0,    y: 0.72, z: 0.1,   scale: 0.8,  grip: [-0.66, 2.22, -0.96] },
+  tirrii:    { x: 0,    y: 0.85, z: -1.55, scale: 0.72, grip: [-0.66, 2.32, -2.28] },
   scooter:   { x: 0,    y: 0.72, z: 0.42,  scale: 0.88, grip: [-0.66, 2.55, -0.92] },
   bike:      { x: 0,    y: 0.76, z: 0.25,  scale: 0.88, grip: [-0.72, 2.48, -1.05] },
-  hatchback: { x: 0.68, y: 0.55, z: 0.05,  scale: 0.72, grip: [-0.36, 1.8, -0.75] }, // Right-hand drive (India!)
-  suv:       { x: 0.78, y: 0.98, z: -0.05, scale: 0.78, grip: [-0.38, 2.25, -0.9] },
+  hatchback: { x: 0.68, y: 0.35, z: 0.05,  scale: 0.56, grip: [-0.36, 1.55, -0.75] }, // Tucked inside roof!
+  suv:       { x: 0.78, y: 0.56, z: -0.05, scale: 0.58, grip: [-0.38, 1.98, -0.9] },  // Tucked inside roof!
   bus:       { x: 1.05, y: 1.32, z: -4.15, scale: 0.82, grip: [-0.45, 2.55, -5.05] },
   ferrari:   { x: -0.58, y: 0.14, z: 0.15,  scale: 0.54, grip: [-0.58, 1.28, -0.68] }, // Matches Ferrari 458 LHD steering wheel
 };
