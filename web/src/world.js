@@ -1554,13 +1554,21 @@ export function buildUserAvatar() {
   const kneeL = legLeft.knee;
   const kneeR = legRight.knee;
 
-  // Tailored charcoal blazer torso (open front showing white shirt on -Z FRONT!)
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.86, 8, 14), frontSuitMat);
+  // Tailored charcoal blazer torso (solid dark suit + centered crisp white shirt strip on -Z FRONT!)
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.86, 8, 14), suitMat);
   torso.scale.set(1.16, 1.0, 0.7);
-  torso.rotation.y = Math.PI / 2;
   torso.position.y = 2.08;
   torso.castShadow = true;
   g.add(torso);
+
+  // Dead-center open white shirt front (button placket + collar V) on front of blazer
+  const shirtFront = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.38, 1.18),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 })
+  );
+  shirtFront.position.set(0, 2.08, -0.34);
+  shirtFront.rotation.y = Math.PI;
+  g.add(shirtFront);
 
   // Crisp white shirt collar peeking above blazer
   const collar = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.065, 8, 16), shirtMat);
