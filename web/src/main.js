@@ -542,8 +542,8 @@ const characterCtrl = new CharacterController(playerMesh);
 const human = characterCtrl; // Keep compatible x/z/heading reference across GPS, minimap & greetings
 characterCtrl.root.visible = false;
 scene.add(characterCtrl.root);
-// Auto-loads a rigged Meshy/Mixamo/Blender GLB if placed at web/public/assets/characters/hero-character.glb
-characterCtrl.tryLoadGlb("./assets/characters/hero-character.glb");
+// Optional: drop a rigged GLB at web/public/assets/characters/hero-character.glb and uncomment to override
+// characterCtrl.tryLoadGlb("./public/assets/characters/hero-character.glb");
 
 // Mounted rider clone clearly visible riding/driving ALL 6 vehicles!
 const riderMesh = buildUserAvatar();
