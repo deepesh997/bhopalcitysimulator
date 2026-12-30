@@ -24,6 +24,7 @@ import { AudioService } from "./audioService.js";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js";
 import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
+import { CharacterController } from "./CharacterController.js";
 
 // --- Services ---
 const profile = loadProfile();
@@ -50,7 +51,7 @@ const vehicle = {
 };
 
 let playerMode = "driving"; // "driving" | "walking"
-const human = { x: 4, z: 14, heading: -Math.PI / 2, walkSpeed: 10.5, runSpeed: 17.5, walkPhase: 0 };
+let jumpQueued = false;
 
 const CAMERA_MODES = ["CHASE", "DRIVER", "DASH", "REAR", "ORBIT"];
 let camModeIdx = 0;
@@ -274,10 +275,14 @@ const rainSystem = new THREE.Points(rainGeo, rainMat);
 rainSystem.visible = false;
 scene.add(rainSystem);
 
-// --- Player's custom avatar ("Deepesh • दीपेश" — inspired by uploaded photo!) ---
+// --- Player's custom avatar ("Deepesh • दीपेश") wrapped in modular CharacterController ---
 const playerMesh = buildUserAvatar();
-playerMesh.visible = false;
-scene.add(playerMesh);
+const characterCtrl = new CharacterController(playerMesh);
+const human = characterCtrl; // Keep compatible x/z/heading reference across GPS, minimap & greetings
+characterCtrl.root.visible = false;
+scene.add(characterCtrl.root);
+// Auto-loads a rigged Meshy/Mixamo/Blender GLB if placed at web/public/assets/characters/hero-character.glb
+characterCtrl.tryLoadGlb("./assets/characters/hero-character.glb");
 
 // Mounted rider clone clearly visible riding/driving ALL 6 vehicles!
 const riderMesh = buildUserAvatar();
@@ -584,15 +589,15 @@ function togglePlayerMode() {
     human.z = vehicle.z - Math.sin(vehicle.heading) * 4.2;
     human.heading = vehicle.heading;
     vehicle.speed = 0;
-    playerMesh.position.set(human.x, 0.3, human.z);
-    playerMesh.visible = true;
-    showToast("info", "On foot! WASD to walk (Shift to run) • F to board", "पैदल मोड! F दबाकर ऑटो में बैठें");
+    characterCtrl.root.position.set(human.x, human.y, human.z);
+    characterCtrl.root.visible = true;
+    showToast("info", "On foot! WASD walk • Shift run • Space jump • X crouch • F board", "पैदल मोड! Space कूदें • X झुकें • F बैठें");
   } else {
     if (Math.hypot(human.x - vehicle.x, human.z - vehicle.z) > 16) {
       human.x = vehicle.x + 3.5; human.z = vehicle.z;
     }
     playerMode = "driving";
-    playerMesh.visible = false;
+    characterCtrl.root.visible = false;
     showToast("info", "Boarded Auto-Rickshaw!", "आप ऑटो-रिक्शा में बैठ गए!");
   }
   updateModeUI();
@@ -904,6 +909,10 @@ window.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
   keys.add(e.code);
   if (!started) return;
+  if (e.code === "Space" && !e.repeat && playerMode === "walking") {
+    e.preventDefault();
+    jumpQueued = true;
+  }
   if (e.code === "KeyH" && playerMode === "driving") audioService.playHorn();
   if (e.code === "KeyF" || e.code === "KeyE") togglePlayerMode();
   if (e.code === "KeyC") cycleCamera();
@@ -1165,35 +1174,22 @@ function animate(now) {
     }
     for (const w of (autoMesh.userData.wheels || [])) w.rotation.x -= vehicle.speed * dt * 1.4;
   } else {
-    const moving = gas || brake;
     const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight");
-    const moveSpeed = sprint ? human.runSpeed : human.walkSpeed;
-    human.heading += steerDir * 2.8 * dt;
+    const crouch = keys.has("KeyX") || keys.has("ControlLeft");
     const dir = (gas ? 1 : 0) - (brake ? 1 : 0);
-    if (moving) {
-      human.x += -Math.sin(human.heading) * dir * moveSpeed * dt;
-      human.z += -Math.cos(human.heading) * dir * moveSpeed * dt;
-      const res = resolveCollisions(human.x, human.z, 1.0, true, true);
-      human.x = Math.max(-CONFIG.worldHalfX, Math.min(CONFIG.worldHalfX, res.x));
-      const onPier = Math.abs(human.x + 14) < 12.5;
-      human.z = Math.max(onPier ? -39 : 2.0, Math.min(CONFIG.worldMaxZ, res.z));
-      human.walkPhase += dt * (sprint ? 13 : 8.5);
-      applyWalkGait(playerMesh.userData, human.walkPhase, sprint ? 0.65 : 0.48, true);
-    } else {
-      applyWalkGait(playerMesh.userData, human.walkPhase, 0.48, false);
-    }
-    // Confident natural breathing & subtle head sway while walking or standing
-    if (playerMesh.userData.headGroup) {
-      playerMesh.userData.headGroup.rotation.y = Math.sin(elapsedSec * 0.9) * 0.08;
-      playerMesh.userData.headGroup.rotation.x = Math.sin(elapsedSec * 1.4) * 0.03;
-    }
-    // Confident natural breathing & subtle head sway while walking or standing
-    if (playerMesh.userData.headGroup) {
-      playerMesh.userData.headGroup.rotation.y = Math.sin(elapsedSec * 0.9) * 0.08;
-      playerMesh.userData.headGroup.rotation.x = Math.sin(elapsedSec * 1.4) * 0.03;
-    }
-    playerMesh.position.set(human.x, 0.3, human.z);
-    playerMesh.rotation.y = human.heading;
+    characterCtrl.update(
+      dt,
+      { dir, steerDir, sprinting: sprint, crouching: crouch, jumpRequested: jumpQueued },
+      elapsedSec,
+      (nx, nz) => {
+        const res = resolveCollisions(nx, nz, 1.0, true, true);
+        const clampedX = Math.max(-CONFIG.worldHalfX, Math.min(CONFIG.worldHalfX, res.x));
+        const onPier = Math.abs(clampedX + 14) < 12.5;
+        const clampedZ = Math.max(onPier ? -39 : 2.0, Math.min(CONFIG.worldMaxZ, res.z));
+        return { x: clampedX, z: clampedZ };
+      }
+    );
+    jumpQueued = false;
     autoMesh.position.set(vehicle.x, 0.3, vehicle.z);
     autoMesh.rotation.y = vehicle.heading;
     autoMesh.rotation.z = 0;
