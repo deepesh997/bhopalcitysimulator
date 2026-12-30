@@ -884,30 +884,35 @@ export function buildAutoRickshaw() {
     auto.add(mirror);
   }
 
-  // Detailed interior dashboard, fare meter, speedometer dial & handlebar (for unobstructed DRIVER camera!)
-  const dashBody = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.52, 0.62), darkMat);
-  dashBody.position.set(0, 2.02, -1.35);
+  // Compact, properly scaled interior dashboard, fare meter, speedometer, handlebar & driver hands
+  const dashBody = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.34, 0.42), darkMat);
+  dashBody.position.set(0, 1.94, -1.28);
   auto.add(dashBody);
-  const meterTex = createTextTexture("₹ 25.00", "METER • मीटर", "#052e16", "#4ade80", 192, 84);
-  const fareMeter = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.34, 0.16), new THREE.MeshBasicMaterial({ map: meterTex }));
-  fareMeter.position.set(0.58, 2.34, -1.32);
+  const meterTex = createTextTexture("₹ 25.00", "METER", "#052e16", "#4ade80", 160, 72);
+  const fareMeter = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.19, 0.1), new THREE.MeshBasicMaterial({ map: meterTex }));
+  fareMeter.position.set(0.54, 2.2, -1.24);
   auto.add(fareMeter);
-  const speedoTex = createTextTexture("KM/H", "CNG • 100%", "#0f172a", "#38bdf8", 160, 84);
-  const speedoDial = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.28), new THREE.MeshBasicMaterial({ map: speedoTex }));
-  speedoDial.position.set(0, 2.29, -1.03);
+  const speedoTex = createTextTexture("KM/H", "CNG", "#0f172a", "#38bdf8", 144, 68);
+  const speedoDial = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.17), new THREE.MeshBasicMaterial({ map: speedoTex }));
+  speedoDial.position.set(0, 2.12, -1.06);
   auto.add(speedoDial);
 
-  // Handlebar inside cab with dark rubber grips
-  const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.5, 10), chromeMat);
+  // Steering handlebar with dark rubber grips & subtle driver hands
+  const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.38, 10), chromeMat);
   handlebar.rotation.z = Math.PI / 2;
-  handlebar.position.set(0, 2.22, -0.96);
+  handlebar.position.set(0, 2.28, -0.78);
   auto.add(handlebar);
-  for (const gx of [-0.66, 0.66]) {
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.28, 10), darkMat);
+  const handMat = new THREE.MeshStandardMaterial({ color: 0xc68652, roughness: 0.7 });
+  for (const gx of [-0.58, 0.58]) {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.24, 10), darkMat);
     grip.rotation.z = Math.PI / 2;
-    grip.position.set(gx, 2.22, -0.96);
+    grip.position.set(gx, 2.28, -0.78);
     auto.add(grip);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), handMat);
+    hand.position.set(gx, 2.31, -0.72);
+    auto.add(hand);
   }
+  auto.userData.handlebar = handlebar;
 
   // Sloped curved windshield
   const wind = new THREE.Mesh(

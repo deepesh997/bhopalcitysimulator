@@ -134,7 +134,10 @@ export class WeatherService {
       return { ...this.lastValid, label: "Winter Fog (Sim)", icon: "🌫️", rainIntensity: 0, fogDensity: 0.0085, source: "SIM", wetness: this.currentWetness };
     }
     const ageMin = this.lastValid.fetchedAt ? Math.max(0, Math.round((Date.now() - this.lastValid.fetchedAt) / 60000)) : null;
-    const ageLabel = ageMin !== null ? `${ageMin}m ago` : "fallback";
+    const updatedAt = this.lastValid.fetchedAt
+      ? new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true }).format(new Date(this.lastValid.fetchedAt))
+      : "N/A";
+    const ageLabel = ageMin !== null ? `updated ${updatedAt} IST (${ageMin}m ago)` : "seasonal fallback";
     return { ...this.lastValid, source: this.source, ageLabel, wetness: this.currentWetness };
   }
 }

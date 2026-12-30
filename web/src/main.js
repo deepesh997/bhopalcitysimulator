@@ -115,6 +115,7 @@ const gfxSelect = $("gfx-select");
 const audioToggle = $("audio-toggle");
 const resetBtn = $("reset-btn");
 const weatherDetail = $("weather-detail");
+const perfDetail = $("perf-detail");
 
 // --- UI Helpers ---
 const formatINR = (n) => "₹" + Math.floor(n).toLocaleString("en-IN");
@@ -275,27 +276,30 @@ const playerMesh = buildPlayerCharacter("You", "आप", 0xf59e0b, 0x1e293b, "#1
 playerMesh.visible = false;
 scene.add(playerMesh);
 
-// --- Free-Roaming Bhopal Residents (kept strictly on sidewalks, promenade & pier!) ---
-const WALK_WAYPOINTS = [
-  { x: -34, z: 2.8 }, { x: -14, z: 2.8 }, { x: 18, z: 2.8 }, { x: 52, z: 2.8 },
-  { x: 96, z: 2.8 },  { x: -72, z: 2.8 }, { x: -104, z: 2.8 },
-  { x: 68, z: 42 },   { x: -68, z: 44 },  { x: -14, z: -16 },
+// --- Free-Roaming Bhopal Residents (strictly locked to separate sidewalks — NEVER cross active lanes!) ---
+const NORTH_PROMENADE_WPS = [
+  { x: -108, z: 2.8 }, { x: -78, z: 2.8 }, { x: -46, z: 2.8 },
+  { x: -16, z: 2.8 },  { x: 18, z: 2.8 },  { x: 54, z: 2.8 },  { x: 96, z: 2.8 },
+];
+const SOUTH_SIDEWALK_WPS = [
+  { x: -96, z: 36 }, { x: -64, z: 38 }, { x: 38, z: 36 }, { x: 74, z: 38 }, { x: 102, z: 36 },
 ];
 const PLAYER_ROSTER = [
-  { nameEn: "Raju",   nameHi: "राजू",   shirt: 0x06b6d4, pants: 0x1e3a8a, badge: "#0e7490", dot: "#22d3ee", x: -14, z: 2.8,  speed: 5.2, greet: ["Raju: Arre bhai, Boat Club ka nazara dekho!", "राजू: अरे भाई, बोट क्लब का नज़ारा देखो!"] },
-  { nameEn: "Priya",  nameHi: "प्रिया",  shirt: 0xec4899, pants: 0x1f2937, badge: "#be185d", dot: "#f472b6", x: 18,  z: 2.8,  speed: 5.0, greet: ["Priya: Upper Lake breeze is lovely!", "प्रिया: बड़े तालाब की हवा बहुत प्यारी है!"] },
-  { nameEn: "Amit",   nameHi: "अमित",   shirt: 0xf59e0b, pants: 0x334155, badge: "#b45309", dot: "#fbbf24", x: 72,  z: 42,   speed: 5.5, greet: ["Amit: Poha Jalebi ready hai, aao!", "अमित: पोहा जलेबी तैयार है, आओ!"] },
-  { nameEn: "Neha",   nameHi: "नेहा",   shirt: 0xa855f7, pants: 0x1e293b, badge: "#7e22ce", dot: "#c084fc", x: -72, z: 2.8,  speed: 4.8, greet: ["Neha: Lake View Cafe chalte hain!", "नेहा: लेक व्यू कैफे चलते हैं!"] },
-  { nameEn: "Vikram", nameHi: "विक्रम", shirt: 0x10b981, pants: 0x0f172a, badge: "#047857", dot: "#34d399", x: 98,  z: 2.8,  speed: 5.6, greet: ["Vikram: Bhaiya, New Market chaloge?", "विक्रम: भैया, न्यू मार्केट चलोगे?"] },
-  { nameEn: "Aarav",  nameHi: "आरव",    shirt: 0x3b82f6, pants: 0x1e293b, badge: "#1d4ed8", dot: "#60a5fa", x: -42, z: 2.8,  speed: 5.2, greet: ["Aarav: Welcome to VIP Road!", "आरव: वीआईपी रोड में स्वागत है!"] },
-  { nameEn: "Meera",  nameHi: "मीरा",   shirt: 0xf97316, pants: 0x374151, badge: "#c2410c", dot: "#fb923c", x: -16, z: -12,  speed: 4.6, greet: ["Meera: Boating karne chalein?", "मीरा: बोटिंग करने चलें?"] },
-  { nameEn: "Kabir",  nameHi: "कबीर",   shirt: 0xef4444, pants: 0x111827, badge: "#b91c1c", dot: "#f87171", x: -98, z: 2.8,  speed: 5.4, greet: ["Kabir: Bhopal vibes are unbeatable!", "कबीर: भोपाल की बात ही अलग है!"] },
+  { nameEn: "Raju",   nameHi: "राजू",   zone: "north", shirt: 0x06b6d4, pants: 0x1e3a8a, badge: "#0e7490", dot: "#22d3ee", x: -16, z: 2.8, speed: 5.0, greet: ["Raju: Arre bhai, Boat Club ka nazara dekho!", "राजू: अरे भाई, बोट क्लब का नज़ारा देखो!"] },
+  { nameEn: "Priya",  nameHi: "प्रिया",  zone: "north", shirt: 0xec4899, pants: 0x1f2937, badge: "#be185d", dot: "#f472b6", x: 18,  z: 2.8, speed: 4.8, greet: ["Priya: Upper Lake breeze is lovely!", "प्रिया: बड़े तालाब की हवा बहुत प्यारी है!"] },
+  { nameEn: "Neha",   nameHi: "नेहा",   zone: "north", shirt: 0xa855f7, pants: 0x1e293b, badge: "#7e22ce", dot: "#c084fc", x: -72, z: 2.8, speed: 4.6, greet: ["Neha: Lake View Cafe chalte hain!", "नेहा: लेक व्यू कैफे चलते हैं!"] },
+  { nameEn: "Vikram", nameHi: "विक्रम", zone: "north", shirt: 0x10b981, pants: 0x0f172a, badge: "#047857", dot: "#34d399", x: 96,  z: 2.8, speed: 5.2, greet: ["Vikram: Bhaiya, New Market chaloge?", "विक्रम: भैया, न्यू मार्केट चलोगे?"] },
+  { nameEn: "Aarav",  nameHi: "आरव",    zone: "north", shirt: 0x3b82f6, pants: 0x1e293b, badge: "#1d4ed8", dot: "#60a5fa", x: -46, z: 2.8, speed: 4.9, greet: ["Aarav: Welcome to VIP Road!", "आरव: वीआईपी रोड में स्वागत है!"] },
+  { nameEn: "Kabir",  nameHi: "कबीर",   zone: "north", shirt: 0xef4444, pants: 0x111827, badge: "#b91c1c", dot: "#f87171", x: -102, z: 2.8, speed: 5.1, greet: ["Kabir: Bhopal vibes are unbeatable!", "कबीर: भोपाल की बात ही अलग है!"] },
+  { nameEn: "Amit",   nameHi: "अमित",   zone: "south", shirt: 0xf59e0b, pants: 0x334155, badge: "#b45309", dot: "#fbbf24", x: 72,  z: 38,  speed: 5.2, greet: ["Amit: Poha Jalebi ready hai, aao!", "अमित: पोहा जलेबी तैयार है, आओ!"] },
+  { nameEn: "Meera",  nameHi: "मीरा",   zone: "south", shirt: 0xf97316, pants: 0x374151, badge: "#c2410c", dot: "#fb923c", x: -64, z: 38,  speed: 4.6, greet: ["Meera: Boating karne chalein?", "मीरा: बोटिंग करने चलें?"] },
 ];
 const cityPlayers = PLAYER_ROSTER.map((p, idx) => {
   const mesh = buildPlayerCharacter(p.nameEn, p.nameHi, p.shirt, p.pants, p.badge);
   scene.add(mesh);
-  const wp = WALK_WAYPOINTS[(idx * 2 + 1) % WALK_WAYPOINTS.length];
-  return { ...p, mesh, heading: Math.PI / 2, targetX: wp.x, targetZ: wp.z, pauseTimer: idx * 0.4, walkPhase: idx * 1.1 };
+  const wps = p.zone === "north" ? NORTH_PROMENADE_WPS : SOUTH_SIDEWALK_WPS;
+  const wp = wps[(idx + 1) % wps.length];
+  return { ...p, wps, mesh, heading: Math.PI / 2, targetX: wp.x, targetZ: wp.z, pauseTimer: idx * 0.4, walkPhase: idx * 1.1 };
 });
 
 let lastGreetMs = 0;
@@ -313,9 +317,9 @@ function updateCityPlayers(now, dt) {
       const dist = Math.hypot(dx, dz);
       if (dist < 2.0) {
         p.pauseTimer = 1.4 + Math.random() * 2.8;
-        const next = WALK_WAYPOINTS[Math.floor(Math.random() * WALK_WAYPOINTS.length)];
-        p.targetX = next.x + (Math.random() - 0.5) * 6;
-        p.targetZ = next.z + (Math.random() - 0.5) * 4;
+        const next = p.wps[Math.floor(Math.random() * p.wps.length)];
+        p.targetX = next.x;
+        p.targetZ = next.z;
       } else {
         const step = p.speed * dt;
         p.x += (dx / dist) * step;
@@ -960,12 +964,25 @@ window.addEventListener("resize", () => {
 // --- Main Loop ---
 let prevTime = performance.now();
 let envTick = 0;
+let fpsFrames = 0;
+let fpsAcc = 0;
 
 function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min((now - prevTime) / 1000, 0.05);
   const elapsedSec = now / 1000;
   prevTime = now;
+
+  // Real FPS, Draw Calls & Triangle telemetry
+  fpsFrames += 1;
+  fpsAcc += dt;
+  if (fpsAcc >= 1.0 && perfDetail) {
+    const fps = Math.round(fpsFrames / fpsAcc);
+    const info = renderer.info.render;
+    perfDetail.textContent = `Perf: ${fps} FPS • ${info.calls} draw calls • ${Math.round(info.triangles / 1000)}k tris`;
+    fpsFrames = 0;
+    fpsAcc = 0;
+  }
 
   // Periodic live clock/weather update
   envTick += dt;
@@ -1116,10 +1133,10 @@ function animate(now) {
         autoMesh.userData.driverGroup.visible = mode !== "DRIVER" && mode !== "DASH";
       }
       if (mode === "DRIVER") {
-        // Unobstructed driver eye-level POV looking clearly through the windshield down VIP Road!
-        const forward = currentSpec.id === "auto" ? 0.72 : currentSpec.driverZ;
+        // Unobstructed driver eye-level POV looking clearly down VIP Road above scaled dash/meter & handlebar!
+        const forward = currentSpec.id === "auto" ? 0.55 : currentSpec.driverZ;
         camera.position.set(vehicle.x - sinH * forward, currentSpec.driverY, vehicle.z - cosH * forward);
-        camera.lookAt(vehicle.x - sinH * 28, currentSpec.driverY - 0.85, vehicle.z - cosH * 28);
+        camera.lookAt(vehicle.x - sinH * 28, currentSpec.driverY - 0.95, vehicle.z - cosH * 28);
       } else if (mode === "DASH") {
         camera.position.set(vehicle.x - sinH * 0.2, currentSpec.driverY - 0.25, vehicle.z - cosH * 0.2);
         camera.lookAt(vehicle.x - sinH * 26, 2.0, vehicle.z - cosH * 26);

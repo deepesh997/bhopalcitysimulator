@@ -561,7 +561,7 @@ html, body, #app {
     right: max(10px, env(safe-area-inset-right));
     padding: 5px 6px;
   }
-  #minimap { display: none; }
+  #minimap { display: block; width: 88px; height: 64px; margin-left: auto; }
   .mini-actions { flex-wrap: nowrap; gap: 4px; }
   .btn-mini { padding: 4px 6px; font-size: 10px; min-height: 30px; }
 
@@ -619,7 +619,7 @@ html, body, #app {
     padding: 4px 6px;
     gap: 3px;
   }
-  #minimap { display: none; }
+  #minimap { display: block; width: 88px; height: 64px; margin-left: auto; }
   .env-strip { font-size: 9.5px; }
   .btn-mini { min-height: 24px; padding: 2px 5px; font-size: 9.5px; }
 
