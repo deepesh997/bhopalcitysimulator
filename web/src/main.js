@@ -16,15 +16,16 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { CONFIG, STOPS, loadProfile, saveProfile } from "./config.js";
+import { CONFIG, STOPS, loadProfile, saveProfile } from "./config.js?v=big1";
 import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js?v=motu2";
+import { buildBigBhopalExtension } from "./bigBhopalExtension.js?v=big1";
 import { createTextTexture } from "./textures.js";
 import { MultiplayerService } from "./multiplayerService.js?v=motu2";
 import { TimeService } from "./timeService.js";
 import { WeatherService } from "./weatherService.js";
 import { AudioService } from "./audioService.js?v=motu2";
 import { SpeechService } from "./speechService.js?v=motu2";
-import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js";
+import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=big1";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
 import { buildKolarWorld } from "./kolarMap.js";
 import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js";
@@ -250,7 +251,8 @@ sun.shadow.camera.bottom = -sd;
 scene.add(sun);
 
 const { lake, waterTex, waterMat, skyDome, sunDisc, lampBulbs, lampLights, lampCones, coneMat, boats, signals, colliders, clouds } = buildWorld(scene);
-// Snapshot Upper Lake / VIP Road objects (keeping shared skyDome, sunDisc, lights & clouds visible in both districts!)
+buildBigBhopalExtension(scene, colliders);
+// Snapshot Upper Lake / VIP Road + Big Bhopal extension (keeping shared skyDome, sunDisc, lights & clouds visible in both districts!)
 const cloudSet = new Set(clouds || []);
 const vipWorldObjects = scene.children.filter(
   (c) => c !== hemi && c !== sun && c !== skyDome && c !== sunDisc && !cloudSet.has(c)
@@ -1047,42 +1049,46 @@ function drawRoadMap(ctx, w, h, target, routePoints, showLabels = false) {
   ctx.fillStyle = "#0e5a6d";
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.lineTo(w * 0.72, 0);
-  ctx.quadraticCurveTo(w * 0.62, h * 0.25, w * 0.42, h * 0.28);
-  ctx.quadraticCurveTo(w * 0.16, h * 0.34, 0, h * 0.24);
+  ctx.lineTo(w * 0.54, 0);
+  ctx.quadraticCurveTo(w * 0.48, h * 0.16, w * 0.34, h * 0.18);
+  ctx.quadraticCurveTo(w * 0.14, h * 0.21, 0, h * 0.15);
   ctx.closePath();
   ctx.fill();
 
-  // Lower Lake (Chhota Talab — eastern water pocket)
-  if (showLabels) {
-    ctx.fillStyle = "#0e5a6d";
-    ctx.beginPath();
-    ctx.ellipse(w * 0.87, h * 0.45, w * 0.1, h * 0.12, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  const toX = (wx) => ((wx + 370) / 820) * w;
+  const toY = (wz) => h * 0.14 + ((wz + 15) / 435) * (h * 0.8);
 
-  // Van Vihar National Park lush green peninsula
+  // Lower Lake (Chhota Talab)
+  ctx.fillStyle = "#0e5a6d";
+  ctx.beginPath();
+  ctx.ellipse(toX(145), toY(68), w * 0.045, h * 0.05, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Shahpura Lake (South-East)
+  ctx.fillStyle = "#0e7490";
+  ctx.beginPath();
+  ctx.ellipse(toX(275), toY(325), w * 0.06, h * 0.085, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Van Vihar National Park lush green peninsula (West)
   ctx.fillStyle = "#1f4d2e";
   ctx.beginPath();
-  ctx.roundRect(0, h * 0.24, w * 0.26, h * 0.36, 18);
+  ctx.roundRect(toX(-365), toY(30), w * 0.18, h * 0.44, 14);
   ctx.fill();
 
   // Subtle city street grid blocks
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
   ctx.lineWidth = 1;
-  for (let gx = 20; gx < w; gx += 22) {
-    ctx.beginPath(); ctx.moveTo(gx, h * 0.26); ctx.lineTo(gx, h); ctx.stroke();
+  for (let gx = 20; gx < w; gx += 26) {
+    ctx.beginPath(); ctx.moveTo(gx, h * 0.18); ctx.lineTo(gx, h); ctx.stroke();
   }
-  for (let gy = Math.round(h * 0.28); gy < h; gy += 22) {
+  for (let gy = Math.round(h * 0.2); gy < h; gy += 26) {
     ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
   }
 
-  const toX = (wx) => ((wx + 170) / 340) * w;
-  const toY = (wz) => h * 0.2 + ((wz + 10) / 160) * (h * 0.72);
-
-  // Drivable road network
+  // Drivable BIG BHOPAL road network
   ctx.strokeStyle = "#cbd5e1";
-  ctx.lineWidth = showLabels ? 8 : 5;
+  ctx.lineWidth = showLabels ? 6.5 : 3.5;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   for (const [a, b] of ROAD_EDGES) {
@@ -1092,6 +1098,12 @@ function drawRoadMap(ctx, w, h, target, routePoints, showLabels = false) {
     ctx.lineTo(toX(nb.x), toY(nb.z));
     ctx.stroke();
   }
+
+  // Amber roundabout marker for Bima Kunj (Kolar Road)
+  ctx.fillStyle = "#f59e0b";
+  ctx.beginPath();
+  ctx.arc(toX(0), toY(260), showLabels ? 6.5 : 3.5, 0, Math.PI * 2);
+  ctx.fill();
 
   // Glowing cyan A* GPS navigation route (matches ref image 1 & 2)
   if (routePoints && routePoints.length > 1) {
@@ -1108,32 +1120,37 @@ function drawRoadMap(ctx, w, h, target, routePoints, showLabels = false) {
   }
 
   if (showLabels) {
-    ctx.fillStyle = "rgba(224, 242, 254, 0.85)";
-    ctx.font = "italic bold 16px system-ui, sans-serif";
+    ctx.fillStyle = "rgba(224, 242, 254, 0.88)";
+    ctx.font = "italic bold 14px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("Upper Lake", w * 0.34, h * 0.14);
-    ctx.font = "italic bold 12px system-ui, sans-serif";
-    ctx.fillText("Lower Lake", w * 0.87, h * 0.45);
+    ctx.fillText("Upper Lake", w * 0.26, h * 0.09);
+    ctx.font = "italic bold 11px system-ui, sans-serif";
+    ctx.fillText("Shahpura Lake", toX(275), toY(325));
     ctx.fillStyle = "#86efac";
-    ctx.fillText("Van Vihar", w * 0.13, h * 0.46);
+    ctx.fillText("Van Vihar", toX(-305), toY(120) - 24);
 
-    // Floating dark pill badges (VIP Road, Boat Club, New Market, MP Nagar)
+    // Floating dark pill badges across all of Big Bhopal
     const pill = (txt, px, py) => {
-      ctx.font = "bold 11px system-ui, sans-serif";
-      const tw = ctx.measureText(txt).width + 14;
-      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      const tw = ctx.measureText(txt).width + 12;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
       ctx.strokeStyle = "rgba(148, 163, 184, 0.5)";
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(px - tw / 2, py - 10, tw, 20, 6);
+      ctx.roundRect(px - tw / 2, py - 9, tw, 18, 6);
       ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#f8fafc";
-      ctx.fillText(txt, px, py + 4);
+      ctx.fillText(txt, px, py + 3.5);
     };
-    pill("VIP Road", toX(0), toY(14) - 18);
-    pill("Boat Club", toX(-14), toY(14) + 22);
-    pill("New Market", w * 0.78, h * 0.27);
-    pill("MP Nagar", w * 0.82, h * 0.74);
+    pill("VIP Road", toX(-60), toY(14) - 16);
+    pill("Boat Club", toX(0), toY(14) + 18);
+    pill("New Market", toX(220), toY(120) - 16);
+    pill("MP Nagar • DB Mall", toX(375), toY(120) - 16);
+    pill("Rani Kamlapati", toX(375), toY(260) + 18);
+    pill("Arera Colony", toX(220), toY(260) - 16);
+    pill("Bima Kunj", toX(0), toY(260) - 16);
+    pill("Kolar Road", toX(0), toY(380) + 18);
+    pill("Van Vihar Gate", toX(-315), toY(120) + 20);
 
     // North compass badge (top-right)
     ctx.fillStyle = "rgba(15, 23, 42, 0.9)";

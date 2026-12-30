@@ -12,9 +12,9 @@ export const CONFIG = {
   maxFare: 420,
   checkpointRadius: 20,
   roadWidth: 22,
-  worldHalfX: 165,
-  worldMinZ: -6,
-  worldMaxZ: 145,
+  worldHalfX: 460,
+  worldMinZ: -120,
+  worldMaxZ: 445,
 };
 
 export const STOPS = [
@@ -24,6 +24,13 @@ export const STOPS = [
   { id: "shyamla_hills",   nameEn: "Shyamla Hills Viewpoint",    nameHi: "श्यामला हिल्स व्यूपॉइंट",     x: 135,  z: 120 },
   { id: "lake_view_chowk", nameEn: "Lake View Chowk",            nameHi: "लेक व्यू चौक",               x: 0,    z: 120 },
   { id: "lower_lake_gate", nameEn: "Lower Lake Overbridge Gate", nameHi: "छोटा तालाब पुल",             x: -135, z: 120 },
+  { id: "new_market",      nameEn: "New Market Plaza",           nameHi: "न्यू मार्केट",               x: 220,  z: 120 },
+  { id: "mp_nagar",        nameEn: "MP Nagar • DB City Mall",    nameHi: "एमपी नगर • डीबी मॉल",        x: 390,  z: 120 },
+  { id: "rani_kamlapati",  nameEn: "Rani Kamlapati Station",     nameHi: "रानी कमलापति स्टेशन",        x: 390,  z: 260 },
+  { id: "arera_colony",    nameEn: "Arera Colony & Shahpura",    nameHi: "अरेरा कॉलोनी • शाहपुरा",      x: 220,  z: 260 },
+  { id: "bima_kunj",       nameEn: "Bima Kunj • Kolar Road",     nameHi: "बीमा कुंज • कोलार रोड",      x: 0,    z: 260 },
+  { id: "mandakini",       nameEn: "Mandakini Square • Kolar",   nameHi: "मंदाकिनी चौराहा • कोलार",    x: 0,    z: 380 },
+  { id: "van_vihar",       nameEn: "Van Vihar National Park",    nameHi: "वन विहार राष्ट्रीय उद्यान",    x: -320, z: 120 },
 ];
 
 export const DEFAULT_PROFILE = {
