@@ -213,7 +213,7 @@ sun.shadow.camera.top = sd;
 sun.shadow.camera.bottom = -sd;
 scene.add(sun);
 
-const { lake, waterTex, waterMat, skyDome, sunDisc, lampBulbs, lampLights, boats, signals, colliders, clouds } = buildWorld(scene);
+const { lake, waterTex, waterMat, skyDome, sunDisc, lampBulbs, lampLights, lampCones, coneMat, boats, signals, colliders, clouds } = buildWorld(scene);
 let autoMesh = buildVehicleMesh("auto", buildAutoRickshaw);
 scene.add(autoMesh);
 
@@ -585,10 +585,23 @@ function applyEnvironment() {
 
   for (const bm of lampBulbs) bm.emissiveIntensity = t.lampIntensity;
   if (lampLights) {
-    const ptInt = t.lampsOn ? (t.isNight ? 38 : 16) : 0;
+    const ptInt = t.lampsOn ? (t.isNight ? 48 : 22) : 0;
     for (const pt of lampLights) pt.intensity = ptInt;
   }
-  if (autoMesh.userData.headBeam) autoMesh.userData.headBeam.intensity = t.headlightIntensity;
+  if (coneMat) {
+    coneMat.opacity = t.lampsOn ? (t.isNight ? 0.11 : 0.05) : 0.0;
+  }
+  if (autoMesh.userData.headBeam) {
+    autoMesh.userData.headBeam.intensity = t.lampsOn ? (t.isNight ? 4.2 : 1.6) : 0.08;
+  }
+  if (autoMesh.userData.beamPoolMat) {
+    autoMesh.userData.beamPoolMat.opacity = t.lampsOn ? (t.isNight ? 0.16 : 0.06) : 0.0;
+  }
+  // Dynamic exposure & selective bloom tuned for crisp Day vs warm glowing Night
+  renderer.toneMappingExposure = t.isNight ? 1.18 : t.phase === "golden" ? 1.06 : 0.98;
+  if (useComposer) {
+    bloomPass.strength = t.isNight ? 0.30 : t.phase === "golden" ? 0.22 : 0.14;
+  }
 
   // Progressive wet road darkening & specular reflection + custom water shader sync
   const wet = w.wetness || 0;
@@ -1106,6 +1119,11 @@ function animate(now) {
     autoMesh.position.set(vehicle.x, 0.3 + bounce, vehicle.z);
     autoMesh.rotation.y = vehicle.heading;
     autoMesh.rotation.z = vehicle.lean;
+    // Reactive brake lights glow brighter when braking or reversing
+    if (autoMesh.userData.brakeMats) {
+      const braking = brake || vehicle.speed < -0.5;
+      for (const bm of autoMesh.userData.brakeMats) bm.emissiveIntensity = braking ? 3.2 : 1.0;
+    }
     for (const w of (autoMesh.userData.wheels || [])) w.rotation.x -= vehicle.speed * dt * 1.4;
   } else {
     const moving = gas || brake;

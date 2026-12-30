@@ -532,9 +532,10 @@ export function buildWorld(scene) {
   const skyDome = createSkyDome();
   scene.add(skyDome);
 
+  // Crisp tasteful sun/moon disc (no blinding giant white egg)
   const sunDisc = new THREE.Mesh(
-    new THREE.SphereGeometry(9.5, 24, 18),
-    new THREE.MeshBasicMaterial({ color: 0xfff0c8 })
+    new THREE.SphereGeometry(6.8, 24, 18),
+    new THREE.MeshBasicMaterial({ color: 0xffe8b0 })
   );
   sunDisc.position.set(-160, 72, -320);
   scene.add(sunDisc);
@@ -672,12 +673,21 @@ export function buildWorld(scene) {
     }
   }
 
-  // Street-side Bhopal Chai Stall ("भोपाल वाली चाय" — ref image 3)
+  // Street-side Bhopal Chai Stall ("भोपाल वाली चाय") with warm inviting lantern glow
   const chaiGroup = new THREE.Group();
   chaiGroup.position.set(42, 0, 32);
   const stallBody = makeBox(5.2, 2.3, 2.6, 0x7c2d12, { castShadow: true });
   stallBody.position.y = 1.15;
   chaiGroup.add(stallBody);
+  const chaiLight = new THREE.PointLight(0xffb454, 0, 26, 1.6);
+  chaiLight.position.set(0, 3.3, -1.8);
+  chaiGroup.add(chaiLight);
+  const chaiBulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.24, 10, 8),
+    new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffb74d, emissiveIntensity: 1.6 })
+  );
+  chaiBulb.position.set(0, 3.25, -1.4);
+  chaiGroup.add(chaiBulb);
   const chaiTex = createTextTexture("BHOPAL CHAI", "भोपाल वाली चाय ☕", "#451a03", "#fef3c7", 320, 112);
   const chaiBoard = new THREE.Mesh(
     new THREE.PlaneGeometry(5.1, 1.75),
@@ -752,11 +762,22 @@ export function buildWorld(scene) {
   archGroup.add(archLint);
   scene.add(archGroup);
 
-  // Tapered streetlights with warm lantern globes AND real PointLight pools for Night!
+  // Tapered streetlights with warm sodium-vapor PointLight pools + subtle volumetric haze cones!
   const lampBulbs = [];
-  const lampLights = [];
+  const lampLights = [chaiLight];
+  const lampCones = [];
+  const coneGeo = new THREE.ConeGeometry(5.6, 10.2, 16, 1, true);
+  const coneMat = new THREE.MeshBasicMaterial({
+    color: 0xffc873,
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+
   for (let x = -135; x <= 135; x += 45) {
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.35 });
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.32 });
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 10.6, 10), poleMat);
     pole.position.set(x, 5.3, 1.6);
     scene.add(pole);
@@ -769,22 +790,27 @@ export function buildWorld(scene) {
 
     const bulbMat = new THREE.MeshStandardMaterial({
       color: 0xfff3c4,
-      emissive: 0xffc86b,
-      emissiveIntensity: 1.5,
+      emissive: 0xffbf5e,
+      emissiveIntensity: 1.8,
     });
-    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), bulbMat);
+    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 10), bulbMat);
     globe.position.set(x, 10.25, 3.55);
     scene.add(globe);
     lampBulbs.push(bulbMat);
 
-    // Real warm light pool on road & promenade below (every 90 units for crisp performance)
-    if (x % 90 === 0 || x === -135 || x === 135) {
-      const pt = new THREE.PointLight(0xffcb78, 0, 52, 1.4);
-      pt.position.set(x, 9.6, 6.2);
-      scene.add(pt);
-      lampLights.push(pt);
-    }
+    // Subtle additive light cone under every streetlamp
+    const cone = new THREE.Mesh(coneGeo, coneMat);
+    cone.position.set(x, 5.1, 3.55);
+    scene.add(cone);
+    lampCones.push(cone);
+
+    // Real warm amber PointLight illuminating road, promenade & benches
+    const pt = new THREE.PointLight(0xffc366, 0, 56, 1.6);
+    pt.position.set(x, 9.5, 6.2);
+    scene.add(pt);
+    lampLights.push(pt);
   }
+  lampBulbs.push(chaiBulb.material);
 
   // Benches
   for (const bx of [-100, -55, 28, 72, 112]) {
@@ -823,7 +849,7 @@ export function buildWorld(scene) {
   addBilingualSign(scene, 0, 135, Math.PI, "Lake View Chowk", "लेक व्यू चौक", "#105834", colliders);
   addBilingualSign(scene, -135, 135, Math.PI, "Lower Lake Gate", "छोटा तालाब पुल", "#125686", colliders);
 
-  return { lake, waterTex, waterMat, skyDome, sunDisc, lampBulbs, lampLights, boats, signals, colliders, clouds };
+  return { lake, waterTex, waterMat, skyDome, sunDisc, lampBulbs, lampLights, lampCones, coneMat, boats, signals, colliders, clouds };
 }
 
 export function buildAutoRickshaw() {
@@ -1080,15 +1106,15 @@ export function buildAutoRickshaw() {
   plate.position.set(0.68, 1.38, 2.77);
   auto.add(plate);
 
-  // Dual vertical tail-light clusters (red brake + amber indicator — ref image 2!)
+  // Dual vertical tail-light clusters (red brake + amber indicator — reactive brake brightness!)
+  const brakeMats = [];
   for (const sx of [-1.42, 1.42]) {
     const pod = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.76, 0.14), darkMat);
     pod.position.set(sx, 1.54, 2.73);
     auto.add(pod);
-    const brakeL = new THREE.Mesh(
-      new THREE.BoxGeometry(0.24, 0.34, 0.16),
-      new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.3 })
-    );
+    const bMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.1 });
+    brakeMats.push(bMat);
+    const brakeL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.16), bMat);
     brakeL.position.set(sx, 1.66, 2.74);
     auto.add(brakeL);
     const indL = new THREE.Mesh(
@@ -1098,6 +1124,7 @@ export function buildAutoRickshaw() {
     indL.position.set(sx, 1.32, 2.74);
     auto.add(indL);
   }
+  auto.userData.brakeMats = brakeMats;
 
   // Round chrome headlight bezel + glowing lens
   const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.18, 16), chromeMat);
@@ -1112,11 +1139,25 @@ export function buildAutoRickshaw() {
   hlLens.rotation.y = Math.PI;
   auto.add(hlLens);
 
-  const headBeam = new THREE.SpotLight(0xffe9b5, 0.9, 38, Math.PI / 5, 0.45);
+  const headBeam = new THREE.SpotLight(0xffe9b5, 0.9, 52, Math.PI / 4.6, 0.55);
   headBeam.position.set(0, 1.7, -3.0);
-  headBeam.target.position.set(0, 0.2, -18);
+  headBeam.target.position.set(0, 0.2, -24);
   auto.add(headBeam);
   auto.add(headBeam.target);
+
+  // Subtle additive ground headlight pool cone (visible at dusk/night)
+  const beamPoolMat = new THREE.MeshBasicMaterial({
+    color: 0xffe8b5,
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const beamPool = new THREE.Mesh(new THREE.ConeGeometry(4.6, 15, 16, 1, true), beamPoolMat);
+  beamPool.rotation.x = Math.PI / 2;
+  beamPool.position.set(0, 0.65, -10.5);
+  auto.add(beamPool);
+  auto.userData.beamPoolMat = beamPoolMat;
 
   // Sculpted wheels with silver hubcaps
   const wheelGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.46, 20);
