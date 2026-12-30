@@ -1237,6 +1237,84 @@ export function buildNpcVehicle(kind) {
   return g;
 }
 
+function createNpcFaceMaterial(isFemale = false, hasMustache = true) {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, 256, 256);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(128, 128, 120, 0, Math.PI * 2);
+  ctx.clip();
+
+  const skin = ctx.createRadialGradient(128, 108, 20, 128, 128, 120);
+  skin.addColorStop(0, isFemale ? "#e0a97e" : "#d99d72");
+  skin.addColorStop(1, isFemale ? "#be8258" : "#ad724a");
+  ctx.fillStyle = skin;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle cheeks
+  ctx.fillStyle = isFemale ? "rgba(210, 88, 102, 0.22)" : "rgba(180, 92, 68, 0.14)";
+  ctx.beginPath(); ctx.ellipse(76, 146, 22, 13, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(180, 146, 22, 13, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Eyebrows
+  ctx.strokeStyle = "#1a1410";
+  ctx.lineWidth = isFemale ? 7 : 10;
+  ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(64, 96); ctx.quadraticCurveTo(88, 86, 110, 96); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(146, 96); ctx.quadraticCurveTo(168, 86, 192, 96); ctx.stroke();
+
+  // Eyes with iris & catchlight
+  for (const ex of [88, 168]) {
+    ctx.fillStyle = "#f9fafb";
+    ctx.beginPath(); ctx.ellipse(ex, 120, 17, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#331e12";
+    ctx.beginPath(); ctx.arc(ex, 121, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#110a06";
+    ctx.beginPath(); ctx.arc(ex, 121, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(ex - 3, 117.5, 2.8, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Nose
+  ctx.strokeStyle = "rgba(115, 68, 38, 0.48)";
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(128, 114); ctx.lineTo(123, 146); ctx.stroke();
+  ctx.fillStyle = "rgba(110, 62, 34, 0.34)";
+  ctx.beginPath(); ctx.ellipse(128, 152, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Optional subtle bindi for female characters
+  if (isFemale) {
+    ctx.fillStyle = "#b91c1c";
+    ctx.beginPath(); ctx.arc(128, 88, 4.5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Mustache for men
+  if (!isFemale && hasMustache) {
+    ctx.fillStyle = "#221914";
+    ctx.beginPath();
+    ctx.moveTo(92, 170);
+    ctx.quadraticCurveTo(128, 157, 164, 170);
+    ctx.quadraticCurveTo(128, 176, 92, 170);
+    ctx.fill();
+  }
+
+  // Friendly smile
+  ctx.strokeStyle = isFemale ? "#a83c4b" : "#703a31";
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.moveTo(98, 182);
+  ctx.quadraticCurveTo(128, 198, 158, 182);
+  ctx.stroke();
+
+  ctx.restore();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6 });
+}
+
 export function buildPlayerCharacter(nameEn, nameHi, shirtHex = 0x06b6d4, pantsHex = 0x1e3a8a, badgeBg = "#0e7490") {
   const g = new THREE.Group();
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xc68652, roughness: 0.65 });
@@ -1306,12 +1384,13 @@ export function buildPlayerCharacter(nameEn, nameHi, shirtHex = 0x06b6d4, pantsH
   hair.position.y = 3.42;
   g.add(hair);
 
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
-  for (const ex of [-0.15, 0.15]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), eyeMat);
-    eye.position.set(ex, 3.38, -0.42);
-    g.add(eye);
-  }
+  // Expressive feathered front-facing face plate for EVERY resident & passenger (zero clipping!)
+  const isFemale = ["Priya", "Neha", "Meera"].includes(nameEn);
+  const npcFaceMat = createNpcFaceMaterial(isFemale, !isFemale);
+  const npcFace = new THREE.Mesh(new THREE.CircleGeometry(0.42, 22), npcFaceMat);
+  npcFace.position.set(0, 3.33, -0.48);
+  npcFace.rotation.y = Math.PI;
+  g.add(npcFace);
 
   // Rain umbrella (auto-opens during rain — ref image 3!)
   const umbrella = new THREE.Group();
@@ -1580,12 +1659,15 @@ export function buildUserAvatar() {
   neck.position.y = 2.88;
   g.add(neck);
 
-  // Articulated 2-bone arms (Shoulder -> UpperArm -> Elbow -> Forearm -> Cuff -> Hand)
-  const upperArmGeo = new THREE.CapsuleGeometry(0.14, 0.4, 6, 10);
-  const foreArmGeo = new THREE.CapsuleGeometry(0.125, 0.38, 6, 10);
+  // Articulated 2-bone arms with rounded shoulder joints tucked cleanly inside blazer (no floating gap!)
+  const upperArmGeo = new THREE.CapsuleGeometry(0.145, 0.44, 6, 10);
+  const foreArmGeo = new THREE.CapsuleGeometry(0.13, 0.46, 6, 10);
+  const shoulderCapGeo = new THREE.SphereGeometry(0.175, 10, 8);
   const makeArticulatedArm = (sx) => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(sx, 2.54, 0);
+    shoulder.position.set(sx, 2.52, 0);
+    const cap = new THREE.Mesh(shoulderCapGeo, suitMat);
+    shoulder.add(cap);
     const upper = new THREE.Mesh(upperArmGeo, suitMat);
     upper.position.y = -0.26;
     upper.castShadow = true;
@@ -1593,21 +1675,21 @@ export function buildUserAvatar() {
     const elbow = new THREE.Group();
     elbow.position.set(0, -0.54, 0);
     const fore = new THREE.Mesh(foreArmGeo, suitMat);
-    fore.position.y = -0.24;
+    fore.position.y = -0.26;
     fore.castShadow = true;
     elbow.add(fore);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.1, 10), shirtMat);
-    cuff.position.y = -0.44;
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.128, 0.1, 10), shirtMat);
+    cuff.position.y = -0.48;
     elbow.add(cuff);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), skinMat);
-    hand.position.y = -0.54;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 8), skinMat);
+    hand.position.y = -0.58;
     elbow.add(hand);
     shoulder.add(elbow);
     g.add(shoulder);
     return { shoulder, elbow };
   };
-  const armLeft = makeArticulatedArm(-0.56);
-  const armRight = makeArticulatedArm(0.56);
+  const armLeft = makeArticulatedArm(-0.46);
+  const armRight = makeArticulatedArm(0.46);
   const armL = armLeft.shoulder;
   const armR = armRight.shoulder;
   const elbowL = armLeft.elbow;

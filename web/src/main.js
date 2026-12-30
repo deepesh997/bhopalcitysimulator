@@ -292,12 +292,12 @@ const riderSprite = riderMesh.children.find((c) => c.isSprite);
 if (riderSprite) riderSprite.visible = false;
 
 const RIDER_MOUNTS = {
-  auto:      { x: 0,    y: 0.95, z: 0.25,  scale: 0.78, armPitch: 0.95, legPitch: 1.15 },
-  scooter:   { x: 0,    y: 1.15, z: 0.55,  scale: 0.86, armPitch: 1.12, legPitch: 1.1 },
-  bike:      { x: 0,    y: 1.25, z: 0.55,  scale: 0.88, armPitch: 1.22, legPitch: 0.92 },
-  hatchback: { x: 0.68, y: 0.65, z: 0.05,  scale: 0.72, armPitch: 1.0,  legPitch: 1.15 }, // Right-hand drive (India!)
-  suv:       { x: 0.78, y: 1.1,  z: -0.05, scale: 0.78, armPitch: 1.0,  legPitch: 1.15 },
-  bus:       { x: 1.05, y: 1.45, z: -4.15, scale: 0.82, armPitch: 1.05, legPitch: 1.15 },
+  auto:      { x: 0,    y: 0.72, z: 0.1,   scale: 0.8,  grip: [-0.66, 2.22, -0.96] },
+  scooter:   { x: 0,    y: 0.72, z: 0.42,  scale: 0.88, grip: [-0.66, 2.55, -0.92] },
+  bike:      { x: 0,    y: 0.76, z: 0.25,  scale: 0.88, grip: [-0.72, 2.48, -1.05] },
+  hatchback: { x: 0.68, y: 0.55, z: 0.05,  scale: 0.72, grip: [-0.36, 1.8, -0.75] }, // Right-hand drive (India!)
+  suv:       { x: 0.78, y: 0.98, z: -0.05, scale: 0.78, grip: [-0.38, 2.25, -0.9] },
+  bus:       { x: 1.05, y: 1.32, z: -4.15, scale: 0.82, grip: [-0.45, 2.55, -5.05] },
 };
 
 function attachRiderToVehicle(vehicleId, mesh) {
@@ -306,16 +306,17 @@ function attachRiderToVehicle(vehicleId, mesh) {
   riderMesh.scale.setScalar(m.scale);
   riderMesh.position.set(m.x, m.y, m.z);
   riderMesh.rotation.set(0, 0, 0);
-  // 2-bone IK seated driving pose: elbows bend forward toward grips, knees bend cleanly!
+
+  // Convert EXACT world-vehicle handlebar grip coordinates into riderMesh's local space!
+  const localGripY = (m.grip[1] - m.y) / m.scale;
+  const localGripZ = (m.grip[2] - m.z) / m.scale;
+  const localGripX = Math.abs(m.grip[0]) / m.scale;
+
   const ud = riderMesh.userData;
-  const handReach = new THREE.Vector3(-0.62, 2.25, -0.95);
-  const handReachR = new THREE.Vector3(0.62, 2.25, -0.95);
-  solveTwoBoneIK(ud.armL, ud.elbowL, handReach, 0.54, 0.52, -1);
-  solveTwoBoneIK(ud.armR, ud.elbowR, handReachR, 0.54, 0.52, -1);
-  const footTargetL = new THREE.Vector3(-0.24, 0.55, -0.68);
-  const footTargetR = new THREE.Vector3(0.24, 0.55, -0.68);
-  solveTwoBoneIK(ud.legL, ud.kneeL, footTargetL, 0.62, 0.62, 1);
-  solveTwoBoneIK(ud.legR, ud.kneeR, footTargetR, 0.62, 0.62, 1);
+  solveTwoBoneIK(ud.armL, ud.elbowL, new THREE.Vector3(-localGripX, localGripY, localGripZ), 0.54, 0.58, -1);
+  solveTwoBoneIK(ud.armR, ud.elbowR, new THREE.Vector3(localGripX, localGripY, localGripZ), 0.54, 0.58, -1);
+  solveTwoBoneIK(ud.legL, ud.kneeL, new THREE.Vector3(-0.24, 0.28, -0.58), 0.62, 0.62, 1);
+  solveTwoBoneIK(ud.legR, ud.kneeR, new THREE.Vector3(0.24, 0.28, -0.58), 0.62, 0.62, 1);
   mesh.add(riderMesh);
 }
 attachRiderToVehicle("auto", autoMesh);
