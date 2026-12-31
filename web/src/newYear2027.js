@@ -161,3 +161,139 @@ export function createFireworksSystem(scene) {
     },
   };
 }
+
+/**
+ * Festive New Year 2027 Bhopal Decorations:
+ * - Grand "WELCOME 2027 • BHOPAL" Arch Gate over VIP Road (high clearance for buses/tankers)
+ * - Colorful fairy-light strings & marigold-gold festive pillars along Boat Club & VIP Road
+ * - Market celebration bunting flags
+ */
+export function buildBhopalNewYearDecor(scene) {
+  const root = new THREE.Group();
+  root.name = "bhopal_new_year_2027_decor";
+
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45, metalness: 0.25 });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xfbbf24,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 0.65,
+    roughness: 0.25,
+    metalness: 0.6,
+  });
+
+  // 1. Grand Welcome 2027 Arch Gate over VIP Road (x = 12, spanning z = 8..34, 9.2m tall clearance)
+  const archX = 12;
+  for (const az of [7.5, 34.5]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.58, 9.8, 12), pillarMat);
+    post.position.set(archX, 4.9, az);
+    post.castShadow = true;
+    root.add(post);
+
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.65, 12, 10), goldMat);
+    cap.position.set(archX, 10.1, az);
+    root.add(cap);
+  }
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.85, 28.5), pillarMat);
+  beam.position.set(archX, 9.6, 21.0);
+  beam.castShadow = true;
+  root.add(beam);
+
+  // Banner Canvas: "WELCOME 2027 • नया साल मुबारक • BHOPAL"
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 192;
+  const ctx = c.getContext("2d");
+  const grad = ctx.createLinearGradient(0, 0, 1024, 0);
+  grad.addColorStop(0, "#7c2d12");
+  grad.addColorStop(0.5, "#b91c1c");
+  grad.addColorStop(1, "#7c2d12");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1024, 192);
+  ctx.strokeStyle = "#fbbf24";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(8, 8, 1008, 176);
+  ctx.fillStyle = "#fef08a";
+  ctx.font = "900 54px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("🎆 WELCOME 2027 • नया साल मुबारक 🎆", 512, 74);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 34px system-ui, sans-serif";
+  ctx.fillText("BHOPAL CITY SIMULATOR • झीलों की नगरी", 512, 138);
+
+  const bannerTex = new THREE.CanvasTexture(c);
+  bannerTex.colorSpace = THREE.SRGBColorSpace;
+  const bannerMat = new THREE.MeshStandardMaterial({
+    map: bannerTex,
+    emissiveMap: bannerTex,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.75,
+    roughness: 0.4,
+  });
+  for (const [bx, ry] of [
+    [archX - 0.58, -Math.PI / 2],
+    [archX + 0.58, Math.PI / 2],
+  ]) {
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(25.5, 1.65), bannerMat);
+    face.position.set(bx, 9.6, 21.0);
+    face.rotation.y = ry;
+    root.add(face);
+  }
+
+  // 2. Colorful Festive Fairy-Light Bulbs & Garlands along VIP Road & Markets
+  const bulbColors = [0xfbbf24, 0xf43f5e, 0x38bdf8, 0x22c55e, 0xe879f9];
+  const bulbMats = bulbColors.map(
+    (hex) =>
+      new THREE.MeshBasicMaterial({
+        color: hex,
+      })
+  );
+  const bulbGeo = new THREE.SphereGeometry(0.18, 8, 8);
+  const cordMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+
+  // String festive fairy lights along both sidewalks (north lakeside z = 5.5, south market z = 39.5)
+  for (const sz of [5.5, 39.5]) {
+    for (let sx = -110; sx < 110; sx += 18) {
+      // Decorative light pole
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 5.4, 8), cordMat);
+      p.position.set(sx, 2.7, sz);
+      root.add(p);
+
+      // Glowing bulb cluster at pole top
+      const topOrb = new THREE.Mesh(bulbGeo, bulbMats[Math.abs(sx) % bulbMats.length]);
+      topOrb.scale.setScalar(1.6);
+      topOrb.position.set(sx, 5.5, sz);
+      root.add(topOrb);
+
+      // Sagging garland of 7 colorful bulbs to next pole
+      for (let k = 1; k <= 7; k++) {
+        const t = k / 8;
+        const bx = sx + t * 18;
+        const by = 5.3 - Math.sin(t * Math.PI) * 0.85;
+        const b = new THREE.Mesh(bulbGeo, bulbMats[(k + Math.abs(sx)) % bulbMats.length]);
+        b.position.set(bx, by, sz);
+        root.add(b);
+      }
+    }
+  }
+
+  // 3. Festive Marigold & Lantern Pillars around Boat Club Fountain & Market
+  for (const [lx, lz] of [
+    [-20, 2.2],
+    [-4, 2.2],
+    [-82, 42.5],
+    [12, 42.5],
+    [60, 42.5],
+  ]) {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 2.2, 10), pillarMat);
+    base.position.set(lx, 1.1, lz);
+    root.add(base);
+    const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), goldMat);
+    lantern.position.set(lx, 2.55, lz);
+    root.add(lantern);
+  }
+
+  scene.add(root);
+  return root;
+}
+

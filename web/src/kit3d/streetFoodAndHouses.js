@@ -343,7 +343,7 @@ export function buildKitStreetLife(scene) {
   const root = new THREE.Group();
   root.name = "kit3d_street_life";
 
-  // 1. All 8 Indian Street Food Stalls (on VIP Road South Sidewalk, off asphalt)
+  // 1. All 8 Indian Street Food Stalls + New Market Night Bazaar (on VIP Road South Sidewalk, off asphalt)
   const stalls = [
     buildChaiStall(),
     buildPaniPuriStall(),
@@ -353,11 +353,24 @@ export function buildKitStreetLife(scene) {
     buildFlowerStall(),
     buildCornStall(),
     buildMomoStall(),
+    buildChaiStall(),
+    buildPaniPuriStall(),
+    buildDosaStall(),
+    buildFruitStall(),
   ];
   stalls.forEach((cart, i) => {
     cart.scale.setScalar(1.38);
-    cart.position.set(-76 + i * 11, 0.05, 44.5);
+    cart.position.set(-86 + i * 14.5, 0.05, 44.5);
     cart.rotation.y = Math.PI; // Face toward VIP Road
+    root.add(cart);
+  });
+
+  // 1b. Extra Lakeside Night Market Stalls along North Promenade (Boat Club)
+  const northMarket = [buildFlowerStall(), buildCoconutStall(), buildCornStall(), buildMomoStall()];
+  northMarket.forEach((cart, i) => {
+    cart.scale.setScalar(1.32);
+    cart.position.set(34 + i * 14, 0.05, 1.6);
+    cart.rotation.y = 0; // Face toward VIP Road
     root.add(cart);
   });
 

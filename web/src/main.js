@@ -38,7 +38,7 @@ import { CharacterController } from "./CharacterController.js";
 import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=ui2";
 import { U as KIT_U, lightSigns as kitLightSigns } from "./kit3d/kit.js";
 import { buildKitStreetLife } from "./kit3d/streetFoodAndHouses.js?v=kit4";
-import { createFireworksSystem, getNewYearCountdownIST, openWhatsAppShare, nativeOrCopyShare } from "./newYear2027.js?v=ny2027";
+import { createFireworksSystem, getNewYearCountdownIST, openWhatsAppShare, nativeOrCopyShare, buildBhopalNewYearDecor } from "./newYear2027.js?v=ny2027b";
 
 // --- Services ---
 const profile = loadProfile();
@@ -283,6 +283,7 @@ const { lake, waterTex, waterMat, skyDome, sunDisc, lampBulbs, lampLights, lampC
 buildBigBhopalExtension(scene, colliders);
 const streetEnhancements = buildBhopalStreetEnhancements(scene, colliders);
 buildKitStreetLife(scene);
+buildBhopalNewYearDecor(scene);
 const fireworks2027 = createFireworksSystem(scene);
 const carvedMandir = buildCarvedMandir(34, 42, colliders);
 scene.add(carvedMandir.group);
@@ -679,6 +680,15 @@ const PLAYER_ROSTER = [
   { nameEn: "Kabir",  nameHi: "कबीर",   zone: "north", shirt: 0xef4444, pants: 0x111827, badge: "#b91c1c", dot: "#f87171", x: -102, z: 2.8, speed: 5.1, greet: ["Kabir: Bhopal vibes are unbeatable!", "कबीर: भोपाल की बात ही अलग है!"] },
   { nameEn: "Amit",   nameHi: "अमित",   zone: "south", shirt: 0xf59e0b, pants: 0x334155, badge: "#b45309", dot: "#fbbf24", x: 72,  z: 38,  speed: 5.2, greet: ["Amit: Poha Jalebi ready hai, aao!", "अमित: पोहा जलेबी तैयार है, आओ!"] },
   { nameEn: "Meera",  nameHi: "मीरा",   zone: "south", shirt: 0xf97316, pants: 0x374151, badge: "#c2410c", dot: "#fb923c", x: -64, z: 38,  speed: 4.6, greet: ["Meera: Boating karne chalein?", "मीरा: बोटिंग करने चलें?"] },
+  // Extra Market & New Year 2027 Celebration Crowd
+  { nameEn: "Rohan",  nameHi: "रोहन",   zone: "south", shirt: 0x38bdf8, pants: 0x1e293b, badge: "#0369a1", dot: "#38bdf8", x: -80, z: 42,  speed: 4.4, greet: ["Rohan: Happy New Year 2027! Chai peete hain!", "रोहन: नया साल मुबारक! चाय पीते हैं!"] },
+  { nameEn: "Ananya", nameHi: "अनन्या", zone: "south", shirt: 0xf43f5e, pants: 0x111827, badge: "#be123c", dot: "#fb7185", x: -42, z: 41,  speed: 4.5, greet: ["Ananya: Pani Puri & Momos in the market!", "अनन्या: मार्केट में पानी पुरी और मोमोज़ खाएं!"] },
+  { nameEn: "Zoya",   nameHi: "ज़ोया",   zone: "south", shirt: 0xa855f7, pants: 0x1e293b, badge: "#6b21a8", dot: "#c084fc", x: -12, z: 42,  speed: 4.7, greet: ["Zoya: Bhopal ki New Year decoration mast hai!", "ज़ोया: भोपाल की न्यू ईयर सजावट मस्त है!"] },
+  { nameEn: "Siddharth", nameHi: "सिद्धार्थ", zone: "south", shirt: 0x22c55e, pants: 0x0f172a, badge: "#15803d", dot: "#4ade80", x: 22, z: 41, speed: 4.9, greet: ["Siddharth: 2027 countdown shuru hone wala hai!", "सिद्धार्थ: 2027 का काउंटडाउन शुरू होने वाला है!"] },
+  { nameEn: "Kiran",  nameHi: "किरण",   zone: "north", shirt: 0xeab308, pants: 0x1e293b, badge: "#a16207", dot: "#facc15", x: 38,  z: 2.8, speed: 4.6, greet: ["Kiran: Upper Lake pe fireworks dekho!", "किरण: बड़े तालाब पर आतिशबाज़ी देखो!"] },
+  { nameEn: "Pooja",  nameHi: "पूजा",   zone: "north", shirt: 0xec4899, pants: 0x1f2937, badge: "#be185d", dot: "#f472b6", x: 64,  z: 2.8, speed: 4.5, greet: ["Pooja: Boat Club Night Market ghoomte hain!", "पूजा: बोट क्लब नाइट मार्केट घूमते हैं!"] },
+  { nameEn: "Dev",    nameHi: "देव",    zone: "north", shirt: 0x06b6d4, pants: 0x0f172a, badge: "#0e7490", dot: "#22d3ee", x: -28, z: 2.8, speed: 4.8, greet: ["Dev: Bhaiya, auto mein gaana tez karo!", "देव: भैया, ऑटो में गाना तेज़ करो!"] },
+  { nameEn: "Ishaan", nameHi: "ईशान",  zone: "south", shirt: 0xf97316, pants: 0x1e293b, badge: "#c2410c", dot: "#fb923c", x: 52,  z: 42,  speed: 4.7, greet: ["Ishaan: Naya Saal Mubarak Bhopal!", "ईशान: नया साल मुबारक भोपाल!"] },
 ];
 const cityPlayers = PLAYER_ROSTER.map((p, idx) => {
   const mesh = buildPlayerCharacter(p.nameEn, p.nameHi, p.shirt, p.pants, p.badge);
@@ -691,10 +701,10 @@ const cityPlayers = PLAYER_ROSTER.map((p, idx) => {
 });
 
 const MOOD_SHARE_LINES = [
-  ["😊 Feeling happy by Upper Lake!", "😊 बड़े तालाब के पास बहुत अच्छा लग रहा है!"],
-  ["😋 Craving hot Bhopal Poha & Samosa!", "😋 गरम-गरम भोपाल पोहा और समोसा खाने का मन है!"],
-  ["🎶 Loving this classic Bollywood radio tune!", "🎶 पुराने ज़माने का गाना बड़ा मस्त बज रहा है!"],
-  ["🌤️ Enjoying the cool Bhopal breeze today!", "🌤️ आज भोपाल की ठंडी हवा बहुत प्यारी है!"],
+  ["🎆 Happy New Year 2027! Loving the Bhopal lights!", "🎆 नया साल मुबारक 2027! भोपाल की सजावट कमाल है!"],
+  ["😋 Craving hot Bhopal Poha, Chai & Momos in the market!", "😋 मार्केट में गरमा-गरम पोहा, चाय और मोमोज़ खाने का मन है!"],
+  ["🎶 Loving this 90s Bollywood radio tune!", "🎶 90s का गाना बड़ा मस्त बज रहा है!"],
+  ["🎇 Let's watch the 2027 fireworks over Upper Lake!", "🎇 चलो बड़े तालाब पर 2027 की आतिशबाज़ी देखते हैं!"],
 ];
 let lastGreetMs = 0;
 let moodIdx = 0;
