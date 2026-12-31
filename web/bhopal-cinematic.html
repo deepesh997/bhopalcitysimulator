@@ -398,11 +398,11 @@
     ]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 7.5, 8), poleMat);
       post.position.set(hx, 3.75, hz); furnitureGroup.add(post);
-      const board = new THREE.Mesh(
-        new THREE.PlaneGeometry(11, 3.2),
-        new THREE.MeshBasicMaterial({ map: makeSignTex(t1, t2, "#0f172a", "#fde047"), side: THREE.DoubleSide })
-      );
-      board.position.set(hx, 7.8, hz); furnitureGroup.add(board);
+      const hMat = new THREE.MeshBasicMaterial({ map: makeSignTex(t1, t2, "#0f172a", "#fde047") });
+      const bF = new THREE.Mesh(new THREE.PlaneGeometry(11, 3.2), hMat);
+      bF.position.set(hx, 7.8, hz + 0.08); furnitureGroup.add(bF);
+      const bB = new THREE.Mesh(new THREE.PlaneGeometry(11, 3.2), hMat);
+      bB.position.set(hx, 7.8, hz - 0.08); bB.rotation.y = Math.PI; furnitureGroup.add(bB);
     }
 
     // Roadside resting cows (subtle cream silhouettes near footpaths)
