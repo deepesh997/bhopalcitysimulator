@@ -1047,30 +1047,33 @@ html, body, #app {
 
 @media (max-width: 768px) {
   #wallet-card {
-    min-width: 112px;
-    padding: 7px 10px;
+    min-width: 108px;
+    max-width: 44vw;
+    padding: 6px 9px;
     top: max(10px, env(safe-area-inset-top));
     left: max(10px, env(safe-area-inset-left));
   }
-  .cash { font-size: 17px; }
-  .meta { font-size: 10.5px; }
+  .cash { font-size: 16px; }
+  .meta { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   #gps-card {
-    top: max(124px, calc(env(safe-area-inset-top) + 114px));
+    top: max(142px, calc(env(safe-area-inset-top) + 132px));
     min-width: 190px;
     max-width: 92vw;
     padding: 6px 12px;
   }
   .radio-mini {
-    top: max(70px, calc(env(safe-area-inset-top) + 62px));
+    top: max(72px, calc(env(safe-area-inset-top) + 64px));
     left: max(10px, env(safe-area-inset-left));
-    max-width: 210px;
-    padding: 4px 8px;
+    max-width: calc(100vw - 178px);
+    padding: 4px 7px;
     gap: 5px;
   }
-  .radio-title { font-size: 10px; }
+  .radio-station { font-size: 9.5px; }
+  .radio-title { font-size: 9.5px; }
+  .radio-btns .btn-mini { padding: 2px 4px; min-height: 24px; font-size: 10px; }
   .toast {
-    top: max(178px, calc(env(safe-area-inset-top) + 168px));
+    top: max(194px, calc(env(safe-area-inset-top) + 184px));
     font-size: 12px;
     padding: 8px 14px;
   }
@@ -1081,14 +1084,20 @@ html, body, #app {
     top: max(10px, env(safe-area-inset-top));
     right: max(10px, env(safe-area-inset-right));
     padding: 5px 6px;
+    width: 148px;
     max-width: 44vw;
   }
+  .env-strip { font-size: 9px; gap: 4px; }
   .mini-map-stack, .ofm-minimap, #minimap {
-    width: 78px !important;
-    height: 78px !important;
+    width: 74px !important;
+    height: 74px !important;
   }
-  .mini-actions { flex-wrap: wrap; justify-content: flex-end; gap: 3px; }
-  .btn-mini { padding: 3px 5px; font-size: 10px; min-height: 26px; white-space: nowrap; }
+  .mini-actions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+  }
+  .btn-mini { padding: 2px 3px; font-size: 9.5px; min-height: 24px; white-space: nowrap; }
 
   #speed-pill {
     bottom: max(164px, calc(env(safe-area-inset-bottom) + 152px));
@@ -1143,20 +1152,26 @@ html, body, #app {
     right: max(10px, env(safe-area-inset-right));
     padding: 4px 6px;
     gap: 3px;
+    width: 142px;
   }
   .mini-map-stack, .ofm-minimap, #minimap {
-    width: 72px !important;
-    height: 72px !important;
+    width: 68px !important;
+    height: 68px !important;
+  }
+  .mini-actions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
   }
   .radio-mini {
     top: max(62px, calc(env(safe-area-inset-top) + 56px));
     left: max(10px, env(safe-area-inset-left));
-    max-width: 185px;
+    max-width: 192px;
     padding: 3px 7px;
     gap: 4px;
   }
-  .env-strip { font-size: 9.5px; }
-  .btn-mini { min-height: 24px; padding: 2px 5px; font-size: 9.5px; white-space: nowrap; }
+  .env-strip { font-size: 9px; gap: 3px; }
+  .btn-mini { min-height: 22px; padding: 2px 3px; font-size: 9px; white-space: nowrap; }
 
   .toast {
     top: max(56px, calc(env(safe-area-inset-top) + 50px));
