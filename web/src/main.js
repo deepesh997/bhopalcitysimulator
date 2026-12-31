@@ -689,6 +689,10 @@ const PLAYER_ROSTER = [
   { nameEn: "Pooja",  nameHi: "पूजा",   zone: "north", shirt: 0xec4899, pants: 0x1f2937, badge: "#be185d", dot: "#f472b6", x: 64,  z: 2.8, speed: 4.5, greet: ["Pooja: Boat Club Night Market ghoomte hain!", "पूजा: बोट क्लब नाइट मार्केट घूमते हैं!"] },
   { nameEn: "Dev",    nameHi: "देव",    zone: "north", shirt: 0x06b6d4, pants: 0x0f172a, badge: "#0e7490", dot: "#22d3ee", x: -28, z: 2.8, speed: 4.8, greet: ["Dev: Bhaiya, auto mein gaana tez karo!", "देव: भैया, ऑटो में गाना तेज़ करो!"] },
   { nameEn: "Ishaan", nameHi: "ईशान",  zone: "south", shirt: 0xf97316, pants: 0x1e293b, badge: "#c2410c", dot: "#fb923c", x: 52,  z: 42,  speed: 4.7, greet: ["Ishaan: Naya Saal Mubarak Bhopal!", "ईशान: नया साल मुबारक भोपाल!"] },
+  { nameEn: "Varma",  nameHi: "वर्मा",   zone: "north", shirt: 0x0ea5e9, pants: 0x1e293b, badge: "#0369a1", dot: "#38bdf8", x: -8,  z: 2.8, speed: 4.9, greet: ["Varma: Happy New Year 2027, Deepesh bhai!", "वर्मा: नया साल मुबारक 2027, दीपेश भाई!"] },
+  { nameEn: "Vasudev", nameHi: "वासुदेव", zone: "south", shirt: 0x10b981, pants: 0x0f172a, badge: "#047857", dot: "#34d399", x: -24, z: 41,  speed: 4.6, greet: ["Vasudev: Boat Club pe New Year celebration zabardast hai!", "वासुदेव: बोट क्लब पर न्यू ईयर सेलिब्रेशन ज़बरदस्त है!"] },
+  { nameEn: "Arvind", nameHi: "अरविंद", zone: "north", shirt: 0xf59e0b, pants: 0x1e293b, badge: "#b45309", dot: "#fbbf24", x: 26,  z: 2.8, speed: 5.0, greet: ["Arvind: Chai-Poha aur 90s ke gaane, kya baat hai!", "अरविंद: चाय-पोहा और 90s के गाने, क्या बात है!"] },
+  { nameEn: "Khush",  nameHi: "खुश",    zone: "south", shirt: 0xec4899, pants: 0x111827, badge: "#be185d", dot: "#f472b6", x: 8,   z: 42,  speed: 4.8, greet: ["Khush: Welcome 2027! Chalo Bhopal ghoomte hain!", "खुश: वेलकम 2027! चलो भोपाल घूमते हैं!"] },
 ];
 const cityPlayers = PLAYER_ROSTER.map((p, idx) => {
   const mesh = buildPlayerCharacter(p.nameEn, p.nameHi, p.shirt, p.pants, p.badge);
