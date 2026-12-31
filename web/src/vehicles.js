@@ -262,6 +262,28 @@ export const VEHICLE_SPECS = [
     speedScale: 1.75,
     baseFreq: 56,
   },
+  {
+    id: "tanker",
+    nameEn: "Water Tanker",
+    nameHi: "पानी का टैंकर",
+    plate: "MP 04 WT 2044",
+    badge: "Heavy Utility • Horn OK Please",
+    maxSpeed: 44,
+    reverseMax: 11,
+    accel: 18,
+    brake: 28,
+    turnRate: 1.15,
+    leanMax: 0.04,
+    bounceAmp: 0.016,
+    colRadius: 4.2,
+    camBack: 15.5,
+    camHeight: 6.8,
+    driverY: 3.4,
+    driverZ: -2.9,
+    fuelRate: 0.42,
+    speedScale: 1.5,
+    baseFreq: 24,
+  },
 ];
 
 export function getVehicleSpec(id) {
@@ -269,7 +291,7 @@ export function getVehicleSpec(id) {
 }
 
 export function buildVehicleMesh(id, autoFactory) {
-  if (["auto", "scooter", "hatchback", "sedan", "suv", "police", "bus"].includes(id)) {
+  if (["auto", "scooter", "hatchback", "sedan", "suv", "police", "bus", "tanker"].includes(id)) {
     return buildKitVehicle(id);
   }
   if (id === "tirrii") return buildHeroTirrii();

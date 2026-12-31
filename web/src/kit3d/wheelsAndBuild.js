@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { Build } from "./kit.js";
 import { wheelOf } from "./shell.js";
 import { auto, hatch, sedan, suv, thar, police } from "./cars.js";
-import { bus, scooter } from "./vehicles.js";
+import { bus, scooter, tanker } from "./vehicles.js";
 
 function makeWheelMesh(radius, width, style, flipX = false) {
   const b = new Build(1);
@@ -108,6 +108,19 @@ export function buildKitVehicle(id) {
       { x: 1.16, y: 0.50, z: -3.4, r: 0.50, w: 0.32, style: "truck", flip: false },
       { x: -1.16, y: 0.50, z: 3.1, r: 0.50, w: 0.32, style: "truck", flip: true },
       { x: 1.16, y: 0.50, z: 3.1, r: 0.50, w: 0.32, style: "truck", flip: false },
+    ];
+  } else if (id === "tanker") {
+    body = tanker().full;
+    scale = 1.45;
+    headZ = -3.45;
+    shadow = [2.4, 5.8];
+    wheelSpecs = [
+      { x: -0.96, y: 0.48, z: -2.45, r: 0.48, w: 0.28, style: "truck", flip: true },
+      { x: 0.96, y: 0.48, z: -2.45, r: 0.48, w: 0.28, style: "truck", flip: false },
+      { x: -0.96, y: 0.48, z: 0.65, r: 0.48, w: 0.28, style: "truck", flip: true },
+      { x: 0.96, y: 0.48, z: 0.65, r: 0.48, w: 0.28, style: "truck", flip: false },
+      { x: -0.96, y: 0.48, z: 2.05, r: 0.48, w: 0.28, style: "truck", flip: true },
+      { x: 0.96, y: 0.48, z: 2.05, r: 0.48, w: 0.28, style: "truck", flip: false },
     ];
   } else {
     body = suv("#0284c7", { driver: null, q: 1 });

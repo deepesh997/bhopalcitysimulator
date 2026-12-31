@@ -32,12 +32,12 @@ import { OpenFreeMapService } from "./openFreeMapService.js?v=osm1";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=big1";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
 import { buildKolarWorld } from "./kolarMap.js";
-import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=kit3";
+import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=kit4";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
 import { CharacterController } from "./CharacterController.js";
 import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=ui2";
 import { U as KIT_U, lightSigns as kitLightSigns } from "./kit3d/kit.js";
-import { buildKitStreetLife } from "./kit3d/streetFoodAndHouses.js?v=kit3";
+import { buildKitStreetLife } from "./kit3d/streetFoodAndHouses.js?v=kit4";
 
 // --- Services ---
 const profile = loadProfile();
