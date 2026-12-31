@@ -1912,7 +1912,7 @@ function animate(now) {
   if (envTick > 1.0) { envTick = 0; applyEnvironment(); }
 
   // Update Upper Lake 2027 New Year Fireworks & Countdown
-  const tNow = timeService.getState();
+  const tNow = timeService.getCurrentState();
   const fwAnchorX = started ? (playerMode === "driving" ? vehicle.x : human.x) : 0;
   const fwAnchorZ = started ? (playerMode === "driving" ? vehicle.z : human.z) : 0;
   fireworks2027.update(dt, tNow.isNight, fwAnchorX, fwAnchorZ);
