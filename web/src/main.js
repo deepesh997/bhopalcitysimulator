@@ -32,7 +32,7 @@ import { OpenFreeMapService } from "./openFreeMapService.js?v=osm1";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=big1";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
 import { buildKolarWorld } from "./kolarMap.js";
-import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=tirrii3d2";
+import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=cam1";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
 import { CharacterController } from "./CharacterController.js";
 
@@ -2010,7 +2010,7 @@ function animate(now) {
         camera.lookAt(vehicle.x, 2.0, vehicle.z);
       } else {
         camera.position.lerp(new THREE.Vector3(vehicle.x + sinH * currentSpec.camBack, currentSpec.camHeight, vehicle.z + cosH * currentSpec.camBack), 1 - Math.pow(0.015, dt));
-        camera.lookAt(vehicle.x - sinH * 9, 2.2, vehicle.z - cosH * 9);
+        camera.lookAt(vehicle.x - sinH * 11, 2.35, vehicle.z - cosH * 11);
       }
       // Subtle speed-based FOV boost
       const targetFov = 58 + Math.min(8, kmh * 0.14);
