@@ -161,6 +161,8 @@ export function createBuildingFacade(baseColorHex, rows = 3, cols = 4, litRatio 
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
 
@@ -211,6 +213,8 @@ export function createTextTexture(textEn, textHi, bgHex = "#105834", borderHex =
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
 

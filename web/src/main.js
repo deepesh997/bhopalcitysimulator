@@ -17,11 +17,11 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CONFIG, STOPS, loadProfile, saveProfile } from "./config.js?v=big1";
-import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js?v=maauto1";
+import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js?v=real1";
 import { buildBigBhopalExtension } from "./bigBhopalExtension.js?v=big2";
 import { buildBhopalStreetEnhancements } from "./bhopalStreetDetail.js?v=ma1";
 import { buildCarvedMandir, buildFloatingLakeFlowers } from "./mandirWaterArt.js?v=art1";
-import { buildOsmBhopalCity } from "./osmCityBuilder.js?v=osm3";
+import { buildOsmBhopalCity } from "./osmCityBuilder.js?v=real2";
 import { createTextTexture } from "./textures.js";
 import { MultiplayerService } from "./multiplayerService.js?v=motu2";
 import { TimeService } from "./timeService.js";
@@ -756,12 +756,12 @@ function updateCityPlayers(now, dt) {
 const LOOP_WP = [{ x: -135, z: 18 }, { x: 135, z: 18 }, { x: 135, z: 116 }, { x: -135, z: 116 }];
 const KOLAR_LOOP_WP = [{ x: 6.5, z: -120 }, { x: 6.5, z: 120 }, { x: -6.5, z: 120 }, { x: -6.5, z: -120 }];
 const npcVehicles = [
-  { mesh: buildNpcVehicle("car"),  wp: 0, t: 0.15, speed: 15, pathIdx: 0, segIdx: 0, dir: 1 },
-  { mesh: buildNpcVehicle("auto"), wp: 1, t: 0.35, speed: 12, pathIdx: 1, segIdx: 0, dir: 1 },
-  { mesh: buildNpcVehicle("bus"),  wp: 2, t: 0.25, speed: 10, pathIdx: 2, segIdx: 0, dir: 1 },
-  { mesh: buildNpcVehicle("car"),  wp: 3, t: 0.55, speed: 14, pathIdx: 3, segIdx: 0, dir: 1 },
-  { mesh: buildNpcVehicle("auto"), wp: 0, t: 0.72, speed: 11, pathIdx: 4, segIdx: 0, dir: 1 },
-  { mesh: buildNpcVehicle("car"),  wp: 1, t: 0.5,  speed: 14, pathIdx: 5, segIdx: 0, dir: 1 },
+  { kind: "car",  mesh: buildNpcVehicle("car"),  wp: 0, t: 0.15, speed: 15, pathIdx: 0, segIdx: 0, dir: 1 },
+  { kind: "auto", mesh: buildNpcVehicle("auto"), wp: 1, t: 0.35, speed: 12, pathIdx: 1, segIdx: 0, dir: 1 },
+  { kind: "bus",  mesh: buildNpcVehicle("bus"),  wp: 2, t: 0.25, speed: 10, pathIdx: 2, segIdx: 0, dir: 1 },
+  { kind: "car",  mesh: buildNpcVehicle("car"),  wp: 3, t: 0.55, speed: 14, pathIdx: 3, segIdx: 0, dir: 1 },
+  { kind: "auto", mesh: buildNpcVehicle("auto"), wp: 0, t: 0.72, speed: 11, pathIdx: 4, segIdx: 0, dir: 1 },
+  { kind: "car",  mesh: buildNpcVehicle("car"),  wp: 1, t: 0.5,  speed: 14, pathIdx: 5, segIdx: 0, dir: 1 },
 ];
 for (const n of npcVehicles) scene.add(n.mesh);
 
@@ -843,7 +843,8 @@ function updateSignalsAndTraffic(elapsedSec, dt, weatherMult) {
         const o = npcVehicles[oi];
         const odx = o.mesh.position.x - nx, odz = o.mesh.position.z - nz;
         const oDist = Math.hypot(odx, odz);
-        if (oDist < 11 && (odx * dirX + odz * dirZ) / (oDist || 1) > 0.5) {
+        const safeGap = (n.kind === "bus" || o.kind === "bus") ? 17.5 : 13.5;
+        if (oDist < safeGap && (odx * dirX + odz * dirZ) / (oDist || 1) > 0.45) {
           blocked = true;
           break;
         }
