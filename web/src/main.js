@@ -17,16 +17,16 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CONFIG, STOPS, loadProfile, saveProfile } from "./config.js?v=big1";
-import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js?v=real1";
+import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js?v=kit1";
 import { buildBigBhopalExtension } from "./bigBhopalExtension.js?v=big2";
 import { buildBhopalStreetEnhancements } from "./bhopalStreetDetail.js?v=ma1";
 import { buildCarvedMandir, buildFloatingLakeFlowers } from "./mandirWaterArt.js?v=art1";
-import { buildOsmBhopalCity } from "./osmCityBuilder.js?v=radio2";
-import { createTextTexture } from "./textures.js";
+import { buildOsmBhopalCity } from "./osmCityBuilder.js?v=kit1";
+import { createTextTexture } from "./textures.js?v=kit1";
 import { MultiplayerService } from "./multiplayerService.js?v=motu2";
 import { TimeService } from "./timeService.js";
 import { WeatherService } from "./weatherService.js";
-import { AudioService } from "./audioService.js?v=radio2";
+import { AudioService } from "./audioService.js?v=kit1";
 import { SpeechService } from "./speechService.js?v=motu2";
 import { OpenFreeMapService } from "./openFreeMapService.js?v=osm1";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=big1";
@@ -35,6 +35,7 @@ import { buildKolarWorld } from "./kolarMap.js";
 import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=radio2";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
 import { CharacterController } from "./CharacterController.js";
+import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=kit1";
 
 // --- Services ---
 const profile = loadProfile();
@@ -592,6 +593,7 @@ let lastToonDialogueAt = 0;
 
 // --- Player's custom avatar ("Deepesh • दीपेश") wrapped in modular CharacterController ---
 const playerMesh = buildUserAvatar();
+const playerRocketbox = attachRocketboxHuman(playerMesh, "arjun", { scale: 1.65 });
 const characterCtrl = new CharacterController(playerMesh);
 const human = characterCtrl; // Keep compatible x/z/heading reference across GPS, minimap & greetings
 characterCtrl.root.visible = false;
@@ -667,10 +669,12 @@ const PLAYER_ROSTER = [
 ];
 const cityPlayers = PLAYER_ROSTER.map((p, idx) => {
   const mesh = buildPlayerCharacter(p.nameEn, p.nameHi, p.shirt, p.pants, p.badge);
+  const rbKey = ROCKETBOX_CAST[idx % ROCKETBOX_CAST.length];
+  const rocketbox = attachRocketboxHuman(mesh, rbKey, { scale: 1.65 });
   scene.add(mesh);
   const wps = p.zone === "north" ? NORTH_PROMENADE_WPS : SOUTH_SIDEWALK_WPS;
   const wp = wps[(idx + 1) % wps.length];
-  return { ...p, wps, mesh, heading: Math.PI / 2, targetX: wp.x, targetZ: wp.z, pauseTimer: idx * 0.4, walkPhase: idx * 1.1 };
+  return { ...p, wps, mesh, rocketbox, heading: Math.PI / 2, targetX: wp.x, targetZ: wp.z, pauseTimer: idx * 0.4, walkPhase: idx * 1.1 };
 });
 
 const MOOD_SHARE_LINES = [
@@ -751,6 +755,8 @@ function updateCityPlayers(now, dt) {
     }
     p.mesh.position.set(p.x, 0.3, p.z);
     p.mesh.rotation.y = p.heading;
+    const isMoving = !partner && p.pauseTimer <= 0;
+    p.rocketbox?.update(dt, isMoving ? p.speed : 0);
 
     if (!partner && started && now - lastGreetMs > 12000 && Math.hypot(px - p.x, pz - p.z) < 20) {
       lastGreetMs = now;
@@ -2065,6 +2071,7 @@ function animate(now) {
     } else {
       speedVal.textContent = isSwimming ? "SWIM" : "WALK";
       gearVal.textContent = isSwimming ? "🌊" : "👣";
+      playerRocketbox.update(dt, isSwimming ? 3.5 : Math.hypot(human.vx || 0, human.vz || 0));
       camera.position.lerp(new THREE.Vector3(human.x + Math.sin(human.heading) * 11.5, isSwimming ? 5.2 : 6.2, human.z + Math.cos(human.heading) * 11.5), 1 - Math.pow(0.012, dt));
       camera.lookAt(human.x - Math.sin(human.heading) * 4, isSwimming ? 0.8 : 2.6, human.z - Math.cos(human.heading) * 4);
     }

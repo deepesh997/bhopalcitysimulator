@@ -16,7 +16,7 @@ import {
   createWaterTexture,
   createTextTexture,
   createSkyDome,
-} from "./textures.js";
+} from "./textures.js?v=kit1";
 
 function makeBox(w, h, d, color, opts = {}) {
   const mat = new THREE.MeshStandardMaterial({

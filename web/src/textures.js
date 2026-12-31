@@ -15,13 +15,24 @@ export function createGrassTexture(repeatX = 16, repeatY = 12) {
   c.width = 256;
   c.height = 256;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#527a43";
+  ctx.fillStyle = "#5f7d4b";
   ctx.fillRect(0, 0, 256, 256);
+  // Warm Indian soil & grass patches (like 3d-game-kit)
+  for (let i = 0; i < 18; i++) {
+    const px = Math.random() * 256;
+    const py = Math.random() * 256;
+    const rad = 24 + Math.random() * 44;
+    const g = ctx.createRadialGradient(px, py, 2, px, py, rad);
+    g.addColorStop(0, i % 2 === 0 ? "rgba(128, 114, 78, 0.35)" : "rgba(74, 112, 56, 0.35)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+  }
   for (let i = 0; i < 3600; i++) {
     const x = Math.random() * 256;
     const y = Math.random() * 256;
     const g = 98 + Math.floor(Math.random() * 44);
-    ctx.fillStyle = `rgb(${58 + Math.floor(Math.random() * 22)},${g},${46 + Math.floor(Math.random() * 20)})`;
+    ctx.fillStyle = `rgb(${64 + Math.floor(Math.random() * 24)},${g},${48 + Math.floor(Math.random() * 20)})`;
     ctx.fillRect(x, y, 2, 4);
   }
   return configureRepeat(new THREE.CanvasTexture(c), repeatX, repeatY);
@@ -53,20 +64,36 @@ export function createAsphaltTexture(repeatX = 1, repeatY = 8) {
   c.height = 256;
   const ctx = c.getContext("2d");
 
-  ctx.fillStyle = "#2b3036";
+  ctx.fillStyle = "#50565f";
   ctx.fillRect(0, 0, 256, 256);
 
   // Fine stone aggregate grain
-  for (let i = 0; i < 4200; i++) {
+  for (let i = 0; i < 4600; i++) {
     const x = Math.random() * 256;
     const y = Math.random() * 256;
-    const v = 36 + Math.floor(Math.random() * 34);
-    ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
+    const v = 66 + Math.floor(Math.random() * 44);
+    ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
     ctx.fillRect(x, y, 2, 2);
   }
 
+  // Subtle tar crack lines (realistic Indian road surface)
+  ctx.strokeStyle = "rgba(32, 35, 40, 0.42)";
+  ctx.lineWidth = 1.4;
+  for (let k = 0; k < 5; k++) {
+    let cx = Math.random() * 256;
+    let cy = Math.random() * 256;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    for (let s = 0; s < 6; s++) {
+      cx += (Math.random() - 0.5) * 38;
+      cy += (Math.random() - 0.5) * 38;
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+  }
+
   // Subtle tire wear lanes
-  ctx.fillStyle = "rgba(18, 20, 24, 0.25)";
+  ctx.fillStyle = "rgba(34, 37, 42, 0.22)";
   ctx.fillRect(42, 0, 28, 256);
   ctx.fillRect(186, 0, 28, 256);
 
@@ -80,7 +107,7 @@ export function createCurbTexture(repeatX = 24) {
   const ctx = c.getContext("2d");
   ctx.fillStyle = "#1f2328";
   ctx.fillRect(0, 0, 64, 32);
-  ctx.fillStyle = "#f2efe9";
+  ctx.fillStyle = "#eab308";
   ctx.fillRect(64, 0, 64, 32);
   return configureRepeat(new THREE.CanvasTexture(c), repeatX, 1);
 }

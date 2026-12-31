@@ -5,7 +5,7 @@
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { createAsphaltTexture, createGrassTexture, createBuildingFacade, createTextTexture } from "./textures.js?v=real2";
+import { createAsphaltTexture, createGrassTexture, createBuildingFacade, createTextTexture } from "./textures.js?v=kit1";
 
 export const OSM_ORIGIN = {
   lat: 23.2555,

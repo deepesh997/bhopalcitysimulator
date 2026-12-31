@@ -30,8 +30,15 @@ const DESI_TRACKS = [
   { id: "v2q94V3S0wE", title: "Bhopal Highway Desi Mix" },
 ];
 
+const MP3_TRACKS = [
+  { url: "./public/assets/music/monsoon-drive.mp3", title: "Monsoon Drive • Bhopal FM" },
+  { url: "./public/assets/music/filter-coffee.mp3", title: "Filter Coffee • Morning Ride" },
+  { url: "./public/assets/music/ring-road-nights.mp3", title: "Ring Road Nights • Late Cruise" },
+];
+
 export const MUSIC_MODES = [
   { id: "deluxe", label: "Purane Gaane (90s)", hi: "पुराने गाने (90s Hits)", ytPlaylist: "PLVFLMYM1tErk", ytTracks: DELUXE_TRACKS },
+  { id: "mp3", label: "Bhopal FM (MP3)", hi: "भोपाल एफएम (MP3)", mp3Tracks: MP3_TRACKS },
   { id: "desi", label: "Desi Highway", hi: "देसी हाईवे गाने", ytTracks: DESI_TRACKS },
   { id: "vintage", label: "Retro Synth", hi: "रेट्रो रेडियो" },
   { id: "bansuri", label: "Bansuri", hi: "बांसुरी" },
@@ -67,6 +74,41 @@ export class AudioService {
     this.ytCurrentTitle = DELUXE_TRACKS[0].title;
     this.ytErrorCount = 0;
     this.onTrackChange = null;
+
+    // Built-in MIT MP3 player (from Yadavbalbir/3d-game-kit)
+    this.mp3Audio = null;
+    this.mp3Idx = 0;
+  }
+
+  _ensureMp3Audio() {
+    if (this.mp3Audio || typeof Audio === "undefined") return;
+    this.mp3Audio = new Audio();
+    this.mp3Audio.preload = "auto";
+    this.mp3Audio.addEventListener("ended", () => {
+      this.nextTrack();
+    });
+  }
+
+  _playMp3Track(idx) {
+    this._ensureMp3Audio();
+    if (!this.mp3Audio) return;
+    this.mp3Idx = ((idx % MP3_TRACKS.length) + MP3_TRACKS.length) % MP3_TRACKS.length;
+    const tr = MP3_TRACKS[this.mp3Idx];
+    this.ytCurrentTitle = tr.title;
+    if (this.mp3Audio.src !== new URL(tr.url, window.location.href).href) {
+      this.mp3Audio.src = tr.url;
+    }
+    this.mp3Audio.volume = this.muted || this.ytPaused ? 0 : this.musicVolume;
+    if (!this.ytPaused && !this.muted) {
+      this.mp3Audio.play().catch(() => {});
+    }
+    this._notifyTrack();
+  }
+
+  _stopMp3() {
+    if (this.mp3Audio) {
+      try { this.mp3Audio.pause(); } catch {}
+    }
   }
 
   setOnTrackChange(cb) {
@@ -82,9 +124,11 @@ export class AudioService {
   getTrackInfo() {
     const mode = this.getMusicMode();
     const isYtMode = Boolean(mode.ytPlaylist || mode.ytTracks);
+    const isMp3Mode = Boolean(mode.mp3Tracks);
     const isPlaying = mode.id !== "off" && !this.muted && !this.ytPaused;
     let title = mode.label;
     if (mode.id === "off") title = "Radio Off";
+    else if (isMp3Mode) title = MP3_TRACKS[this.mp3Idx % MP3_TRACKS.length].title;
     else if (isYtMode && !this.ytFallbackSynth) title = this.ytCurrentTitle || mode.label;
     return {
       modeId: mode.id,
@@ -250,6 +294,11 @@ export class AudioService {
   nextTrack() {
     this.unlock();
     const mode = this.getMusicMode();
+    if (mode.mp3Tracks) {
+      this.ytPaused = false;
+      this._playMp3Track(this.mp3Idx + 1);
+      return this.getTrackInfo();
+    }
     if (mode.ytPlaylist || mode.ytTracks) {
       this.ytPaused = false;
       if (this.ytReady && this.ytPlayer && !this.ytFallbackSynth) {
@@ -287,6 +336,13 @@ export class AudioService {
       return this.getTrackInfo();
     }
     this.ytPaused = !this.ytPaused;
+    if (mode.mp3Tracks) {
+      if (this.ytPaused) this._stopMp3();
+      else this._playMp3Track(this.mp3Idx);
+      this._syncDroneGain();
+      this._notifyTrack();
+      return this.getTrackInfo();
+    }
     if (this.ytReady && this.ytPlayer && (mode.ytPlaylist || mode.ytTracks)) {
       try {
         if (this.ytPaused) this.ytPlayer.pauseVideo();
@@ -393,10 +449,15 @@ export class AudioService {
     this.ytPaused = false;
     this.musicModeIdx = (this.musicModeIdx + 1) % MUSIC_MODES.length;
     const mode = this.getMusicMode();
-    if (mode.ytPlaylist || mode.ytTracks) {
+    if (mode.mp3Tracks) {
+      if (this.ytReady && this.ytPlayer) { try { this.ytPlayer.pauseVideo(); } catch {} }
+      this._playMp3Track(this.mp3Idx);
+    } else if (mode.ytPlaylist || mode.ytTracks) {
+      this._stopMp3();
       this._loadActiveYtStation();
-    } else if (this.ytReady && this.ytPlayer) {
-      try { this.ytPlayer.pauseVideo(); } catch {}
+    } else {
+      this._stopMp3();
+      if (this.ytReady && this.ytPlayer) { try { this.ytPlayer.pauseVideo(); } catch {} }
     }
     this._syncDroneGain();
     this._notifyTrack();
@@ -408,11 +469,13 @@ export class AudioService {
     if (this.musicBus && this.ctx && !this.muted) {
       this.musicBus.gain.setTargetAtTime(this.musicVolume, this.ctx.currentTime, 0.08);
     }
+    if (this.mp3Audio) this.mp3Audio.volume = this.muted || this.ytPaused ? 0 : this.musicVolume;
     this._applyYtVolume();
   }
 
   setMuted(muted) {
     this.muted = muted;
+    if (this.mp3Audio) this.mp3Audio.volume = this.muted || this.ytPaused ? 0 : this.musicVolume;
     this._applyYtVolume();
     this._notifyTrack();
     if (!this.ctx) return;
@@ -620,7 +683,7 @@ export class AudioService {
       if (!this.ctx || this.ctx.state !== "running" || this.muted || this.ytPaused) return;
       const activeMode = this.getMusicMode();
       const mode = activeMode.id;
-      if (mode === "off") return;
+      if (mode === "off" || activeMode.mp3Tracks) return;
       if ((activeMode.ytPlaylist || activeMode.ytTracks) && !this.ytFallbackSynth) return;
 
       const s = this.step++;
