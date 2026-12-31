@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bhopal City Simulator • Golden Hour 12-Step Edition</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231b1410' stroke='%23f59e0b' stroke-width='4'/%3E%3Ctext x='32' y='42' font-size='32' text-anchor='middle'%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #140f0c; font-family: system-ui, -apple-system, sans-serif; color: #f8fafc; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .hud-top {
+      position: fixed; top: 14px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+      pointer-events: none; z-index: 10;
+    }
+    .card {
+      background: rgba(18, 14, 12, 0.78);
+      border: 1px solid rgba(251, 191, 36, 0.32);
+      border-radius: 12px; padding: 10px 14px;
+      backdrop-filter: blur(8px); pointer-events: auto;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .step-badge { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #fbbf24; text-transform: uppercase; }
+    .step-title { font-size: 17px; font-weight: 800; margin-top: 2px; color: #fff7ed; }
+    .step-hinglish { font-size: 12px; color: #fed7aa; margin-top: 3px; }
+    .controls-bar {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center;
+      max-width: 96vw; z-index: 10;
+    }
+    .btn {
+      background: rgba(28, 22, 18, 0.85); color: #fef3c7;
+      border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 8px;
+      padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .btn:hover { border-color: #fbbf24; }
+    .btn.active { background: #f59e0b; color: #18110c; border-color: #fbbf24; }
+    .speedo { text-align: right; min-width: 110px; }
+    .speed-num { font-size: 26px; font-weight: 900; color: #fbbf24; line-height: 1; }
+    .speed-sub { font-size: 11px; color: #fed7aa; margin-top: 2px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="hud-top">
+    <div class="card">
+      <div id="step-label" class="step-badge">STEP 12 / 12 • SPEED FEEL</div>
+      <div id="step-title" class="step-title">Bhopal Golden Hour • Speed Feel</div>
+      <div id="step-hinglish" class="step-hinglish">Tez raftaar ke saath motion blur aur camera shake — bilkul travel film jaisa feel!</div>
+    </div>
+    <div class="card speedo">
+      <div id="speed-val" class="speed-num">0</div>
+      <div class="speed-sub">km/h • <span id="drive-mode">AUTO-DRIVE</span></div>
+    </div>
+  </div>
+
+  <div class="card controls-bar">
+    <button id="autodrive-btn" class="btn active">Auto-Drive (P)</button>
+    <span style="font-size:11px;color:#cbd5e1;margin:0 4px;">Steps:</span>
+    <div id="step-buttons" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+    import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+    import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+    import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+    import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+    // =========================================================================
+    // STEP 1: BASE SCENE (flat ground, grey box buildings, simple car, camera)
+    // =========================================================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9ec5e6);
+
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 1200);
+    camera.position.set(0, 6, 16);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    const hemiLight = new THREE.HemisphereLight(0xffe8c8, 0x4b4036, 0.9);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffb86c, 2.4);
+    sunLight.position.set(-90, 46, -120);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.bias = -0.0005;
+    Object.assign(sunLight.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 10, far: 450 });
+    scene.add(sunLight);
+    scene.add(sunLight.target);
+
+    // Terrain & gentle hills around Upper Lake
+    const groundGeo = new THREE.PlaneGeometry(1400, 1400, 40, 40);
+    groundGeo.rotateX(-Math.PI / 2);
+    const gp = groundGeo.attributes.position;
+    for (let i = 0; i < gp.count; i++) {
+      const x = gp.getX(i), z = gp.getZ(i);
+      // Keep central road corridor & lake basin flat; lift Shamla/Idgah/Arera hills gently
+      const distRoad = Math.min(Math.abs(z - 18), Math.abs(x));
+      if (z < -26 && x < 180) {
+        gp.setY(i, -1.8);
+      } else if (distRoad > 55) {
+        const h = (Math.sin(x * 0.015) * Math.cos(z * 0.014) + 1) * 8.0 * Math.min(1, (distRoad - 55) / 140);
+        gp.setY(i, Math.max(0, h));
+      }
+    }
+    groundGeo.computeVertexNormals();
+    const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0x5d6d4e, roughness: 0.96 }));
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Procedural helpers (zero external assets that could 404)
+    function makeSignTex(line1, line2, bg = "#14532d", fg = "#fef08a", w = 512, h = 128) {
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = fg; ctx.lineWidth = 5; ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.fillStyle = fg; ctx.textAlign = "center";
+      ctx.font = "bold 40px system-ui, sans-serif";
+      ctx.fillText(line1, w / 2, h * 0.44);
+      ctx.font = "bold 28px system-ui, sans-serif";
+      ctx.fillText(line2, w / 2, h * 0.78);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }
+
+    // Player Car (Step 1 simple base -> refined Step 10)
+    const playerCar = new THREE.Group();
+    const carPaintMat = new THREE.MeshPhysicalMaterial({ color: 0xf1f5f9, metalness: 0.6, roughness: 0.24, clearcoat: 1.0 });
+    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x1e293b, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.7 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.9 });
+    const carBody = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.05, 6.4), carPaintMat);
+    carBody.position.y = 1.05; carBody.castShadow = true; playerCar.add(carBody);
+    const carCabin = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.85, 3.3), carPaintMat);
+    carCabin.position.set(0, 1.95, 0.25); carCabin.castShadow = true; playerCar.add(carCabin);
+    const carGlass = new THREE.Mesh(new THREE.BoxGeometry(2.76, 0.62, 2.9), glassMat);
+    carGlass.position.set(0, 1.95, 0.22); playerCar.add(carGlass);
+    const tailLampMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.6 });
+    for (const sx of [-1.1, 1.1]) {
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.24, 0.12), tailLampMat);
+      tl.position.set(sx, 1.15, 3.22); playerCar.add(tl);
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.24, 0.12), new THREE.MeshBasicMaterial({ color: 0xfff5cc }));
+      hl.position.set(sx, 1.08, -3.22); playerCar.add(hl);
+    }
+    const carHeadBeam = new THREE.SpotLight(0xffe7b8, 2.4, 58, Math.PI / 5, 0.5);
+    carHeadBeam.position.set(0, 1.1, -3.3);
+    carHeadBeam.target.position.set(0, 0.2, -24);
+    playerCar.add(carHeadBeam, carHeadBeam.target);
+    const playerWheels = [];
+    for (const [wx, wz] of [[-1.55, -2.0], [1.55, -2.0], [-1.55, 2.0], [1.55, 2.0]]) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.42, 16), tireMat);
+      w.rotation.z = Math.PI / 2; w.position.set(wx, 0.56, wz); w.castShadow = true;
+      playerCar.add(w); playerWheels.push(w);
+    }
+    playerCar.position.set(-70, 0, 18);
+    playerCar.rotation.y = -Math.PI / 2;
+    scene.add(playerCar);
+
+    // =========================================================================
+    // STEP 2: ROAD NETWORK (BRTS corridor with red bus lane, roundabout, lake road)
+    // =========================================================================
+    const roadGroup = new THREE.Group();
+    const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.78, metalness: 0.08 });
+    const brtsRedMat = new THREE.MeshStandardMaterial({ color: 0x8b2626, roughness: 0.82 }); // Iconic Bhopal BRTS red bus lane!
+    const dashMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9 });
+
+    function addRoad(w, d, x, z, mat = asphaltMat, dashesAxis = "x") {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.2, d), mat);
+      m.position.set(x, 0.1, z); m.receiveShadow = true; roadGroup.add(m);
+      if (dashesAxis === "x") {
+        for (let px = x - w / 2 + 10; px < x + w / 2 - 10; px += 14) {
+          const dash = new THREE.Mesh(new THREE.PlaneGeometry(6, 0.3), dashMat);
+          dash.rotation.x = -Math.PI / 2; dash.position.set(px, 0.22, z); roadGroup.add(dash);
+        }
+      } else if (dashesAxis === "z") {
+        for (let pz = z - d / 2 + 10; pz < z + d / 2 - 10; pz += 14) {
+          const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 6), dashMat);
+          dash.rotation.x = -Math.PI / 2; dash.position.set(x, 0.22, pz); roadGroup.add(dash);
+        }
+      }
+    }
+    // VIP Lakeside Road & Main Corridor
+    addRoad(520, 22, 0, 14, asphaltMat, "x");
+    // BRTS Corridor (wide central road with dedicated red bus lane!)
+    addRoad(32, 460, 0, 140, asphaltMat, "z");
+    addRoad(8.5, 440, 0, 140, brtsRedMat, "none");
+    // Southern Market & MP Nagar / New Market Loop
+    addRoad(420, 20, 0, 160, asphaltMat, "x");
+    addRoad(20, 170, -180, 88, asphaltMat, "z");
+    addRoad(20, 170, 180, 88, asphaltMat, "z");
+
+    // Roshanpura / Board Office Style Roundabout at (0, 14)
+    const rbRing = new THREE.Mesh(new THREE.RingGeometry(11, 22, 32), asphaltMat);
+    rbRing.rotation.x = -Math.PI / 2; rbRing.position.set(0, 0.22, 14); roadGroup.add(rbRing);
+    const rbIsland = new THREE.Mesh(new THREE.CylinderGeometry(10.5, 11, 0.8, 28), new THREE.MeshStandardMaterial({ color: 0x3b6e3c, roughness: 0.9 }));
+    rbIsland.position.set(0, 0.4, 14); roadGroup.add(rbIsland);
+    const rbColumn = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 6.5, 12), new THREE.MeshStandardMaterial({ color: 0xf3e5c8, roughness: 0.7 }));
+    rbColumn.position.set(0, 3.6, 14); rbColumn.castShadow = true; roadGroup.add(rbColumn);
+    scene.add(roadGroup);
+
+    // =========================================================================
+    // STEP 3: UPPER LAKE (BADA TALAB) WITH REFLECTIVE WATER, GHATS & BOATS
+    // =========================================================================
+    const lakeGroup = new THREE.Group();
+    const waterMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uSunDir: { value: new THREE.Vector3(-0.6, 0.25, -0.75).normalize() },
+        uSkyCol: { value: new THREE.Color(0xf99b52) },
+        uDeepCol: { value: new THREE.Color(0x0d3347) },
+      },
+      vertexShader: `
+        uniform float uTime; varying vec3 vW;
+        void main(){
+          vec3 p = position;
+          p.z += sin(p.x*0.08 + uTime*1.4)*0.12 + cos(p.y*0.09 - uTime*1.1)*0.1;
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: `
+        uniform float uTime; uniform vec3 uSunDir, uSkyCol, uDeepCol; varying vec3 vW;
+        void main(){
+          vec2 p = vW.xz;
+          float n1 = sin(p.x*0.22 + uTime*1.8)*0.12 + cos(p.y*0.26 - uTime*1.5)*0.1;
+          vec3 N = normalize(vec3(n1, 1.0, n1*0.8));
+          vec3 V = normalize(cameraPosition - vW);
+          float fres = pow(1.0 - max(dot(N, V), 0.0), 2.8);
+          vec3 col = mix(uDeepCol, uSkyCol, clamp(fres*0.85 + 0.14, 0.0, 0.92));
+          vec3 H = normalize(uSunDir + V);
+          float spec = pow(max(dot(N, H), 0.0), 80.0);
+          col += vec3(1.0, 0.86, 0.58) * spec * 1.8;
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+    });
+    const lakeMesh = new THREE.Mesh(new THREE.PlaneGeometry(800, 380, 48, 28), waterMat);
+    lakeMesh.rotation.x = -Math.PI / 2;
+    lakeMesh.position.set(-40, -0.65, -205);
+    lakeGroup.add(lakeMesh);
+
+    // Lakeside stone promenade & steps (ghats) down to Upper Lake
+    const ghatMat = new THREE.MeshStandardMaterial({ color: 0xe6d3b3, roughness: 0.82 });
+    const prom = new THREE.Mesh(new THREE.BoxGeometry(520, 1.8, 12), ghatMat);
+    prom.position.set(0, 0.6, -4); prom.receiveShadow = true; lakeGroup.add(prom);
+    for (let s = 0; s < 4; s++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(90, 0.45, 2.2), ghatMat);
+      step.position.set(-35, 0.9 - s * 0.42, -11.2 - s * 2.0);
+      lakeGroup.add(step);
+    }
+    // Boats bobbing on Upper Lake
+    const boats = [];
+    for (const [bx, bz] of [[-55, -48], [28, -68], [-110, -85]]) {
+      const b = new THREE.Group();
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 8.2), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.25, 5.0), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+      canopy.position.y = 1.6; b.add(hull, canopy);
+      b.position.set(bx, -0.35, bz);
+      lakeGroup.add(b); boats.push(b);
+    }
+    scene.add(lakeGroup);
+
+    // =========================================================================
+    // STEP 4: BHOPAL BUILDING PALETTE (cream, ochre, pale pink, arched windows)
+    // =========================================================================
+    const cityGroup = new THREE.Group();
+    const greyPlaceholderMat = new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.9 });
+    const bhopalPalette = [0xf4e6cc, 0xe8c47c, 0xf2c6c2, 0xe4d5b7, 0xd4e2d4]; // Cream, ochre, pale pink, sandstone
+    const bldgMeshes = [];
+
+    function addBhopalBuilding(x, z, w, h, d, idx) {
+      const palMat = new THREE.MeshStandardMaterial({ color: bhopalPalette[idx % bhopalPalette.length], roughness: 0.82 });
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), palMat);
+      b.position.set(x, h / 2, z);
+      b.castShadow = true; b.receiveShadow = true;
+      b.userData = { palMat, greyMat: greyPlaceholderMat };
+      cityGroup.add(b); bldgMeshes.push(b);
+
+      // Colonial balcony & dark arched window recesses
+      const detail = new THREE.Group();
+      const darkWin = new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.35 });
+      for (let fy = 3.5; fy < h - 2; fy += 4.2) {
+        for (let wx = -w * 0.3; wx <= w * 0.3; wx += Math.max(3.5, w * 0.3)) {
+          const win = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, d + 0.16), darkWin);
+          win.position.set(x + wx, fy, z); detail.add(win);
+        }
+      }
+      const balc = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, 0.35, d + 1.4), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 }));
+      balc.position.set(x, 5.2, z); detail.add(balc);
+      cityGroup.add(detail);
+      b.userData.detail = detail;
+    }
+
+    for (let i = 0; i < 22; i++) {
+      const x = -155 + (i % 11) * 31;
+      const z = i < 11 ? 38 : 134;
+      if (Math.abs(x) < 28) continue;
+      addBhopalBuilding(x, z, 16 + (i % 3) * 4, 10 + (i % 4) * 4.5, 14, i);
+    }
+    scene.add(cityGroup);
+
+    // =========================================================================
+    // STEP 5: LANDMARK SILHOUETTES (Taj-ul-Masajid domes/minarets, Temple Shikhara, Colonial Block)
+    // =========================================================================
+    const landmarksGroup = new THREE.Group();
+    const sandstoneMat = new THREE.MeshStandardMaterial({ color: 0xd98a7c, roughness: 0.78 });
+    const marbleMat = new THREE.MeshStandardMaterial({ color: 0xfef9ef, roughness: 0.42 });
+    const ochreMat = new THREE.MeshStandardMaterial({ color: 0xd99b52, roughness: 0.75 });
+
+    // 1. Taj-ul-Masajid silhouette on Northern Ridge
+    const masjid = new THREE.Group();
+    const mBase = new THREE.Mesh(new THREE.BoxGeometry(48, 16, 22), sandstoneMat);
+    mBase.position.y = 8; mBase.castShadow = true; masjid.add(mBase);
+    for (const [dx, r] of [[0, 8.5], [-13, 5.6], [13, 5.6]]) {
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.6), marbleMat);
+      dome.position.set(dx, 16, 0); masjid.add(dome);
+    }
+    for (const mx of [-26, 26]) {
+      const minar = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.5, 34, 12), sandstoneMat);
+      minar.position.set(mx, 17, 6); minar.castShadow = true; masjid.add(minar);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(2.2, 12, 10), marbleMat);
+      cap.position.set(mx, 34.5, 6); masjid.add(cap);
+    }
+    masjid.position.set(-105, 0, 56);
+    landmarksGroup.add(masjid);
+
+    // 2. Temple Shikhara (Birla / Bhopal Mandir silhouette)
+    const mandir = new THREE.Group();
+    const mPlinth = new THREE.Mesh(new THREE.BoxGeometry(16, 3, 16), ochreMat);
+    mPlinth.position.y = 1.5; mandir.add(mPlinth);
+    for (let t = 0; t < 5; t++) {
+      const tier = new THREE.Mesh(new THREE.BoxGeometry(10 - t * 1.7, 2.8, 10 - t * 1.7), ochreMat);
+      tier.position.y = 4.4 + t * 2.8; tier.castShadow = true; mandir.add(tier);
+    }
+    const kalash = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.8, 10), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.2 }));
+    kalash.position.y = 18.6; mandir.add(kalash);
+    mandir.position.set(78, 0, 40);
+    landmarksGroup.add(mandir);
+
+    // 3. Colonial-era Arched Heritage Block (Sadar Manzil / State Assembly feel)
+    const colonial = new THREE.Group();
+    const cMain = new THREE.Mesh(new THREE.BoxGeometry(36, 13, 18), new THREE.MeshStandardMaterial({ color: 0xf4e6cc, roughness: 0.78 }));
+    cMain.position.y = 6.5; cMain.castShadow = true; colonial.add(cMain);
+    for (let ax = -12; ax <= 12; ax += 6) {
+      const arch = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 18.4, 14, 1, false, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0x1e242c }));
+      arch.rotation.z = Math.PI / 2; arch.rotation.y = Math.PI / 2;
+      arch.position.set(ax, 3.6, 0); colonial.add(arch);
+    }
+    colonial.position.set(0, 0, 82);
+    landmarksGroup.add(colonial);
+    scene.add(landmarksGroup);
+
+    // =========================================================================
+    // STEP 6: STREET FURNITURE (golden streetlights, signals, Hindi hoardings, trees, cows)
+    // =========================================================================
+    const furnitureGroup = new THREE.Group();
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.7, roughness: 0.35 });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffdf9a });
+    const treeMat = new THREE.MeshStandardMaterial({ color: 0x2e642b, roughness: 0.88 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.92 });
+
+    for (let lx = -160; lx <= 160; lx += 36) {
+      // Streetlights along lakeside promenade
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 8.8, 8), poleMat);
+      p.position.set(lx, 4.4, 1.5); furnitureGroup.add(p);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), bulbMat);
+      b.position.set(lx, 8.8, 2.2); furnitureGroup.add(b);
+      if (Math.abs(lx) <= 80) {
+        const pt = new THREE.PointLight(0xffbe6b, 2.2, 30, 1.5);
+        pt.position.set(lx, 8.2, 2.4); furnitureGroup.add(pt);
+      }
+      // Neem & Palm trees
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 5.2, 8), trunkMat);
+      tr.position.set(lx + 14, 2.6, 28); tr.castShadow = true; furnitureGroup.add(tr);
+      const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(3.2, 1), treeMat);
+      cr.position.set(lx + 14, 6.8, 28); cr.castShadow = true; furnitureGroup.add(cr);
+    }
+
+    // Hindi Hoarding boards ("भोपाल में स्वागत है", "बीआरटीएस कॉरिडोर")
+    for (const [hx, hz, t1, t2] of [
+      [-45, 29, "झीलों की नगरी भोपाल", "BADA TALAB • VIP ROAD"],
+      [48, 29, "बीआरटीएस कॉरिडोर", "MP NAGAR • NEW MARKET →"],
+    ]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 7.5, 8), poleMat);
+      post.position.set(hx, 3.75, hz); furnitureGroup.add(post);
+      const board = new THREE.Mesh(
+        new THREE.PlaneGeometry(11, 3.2),
+        new THREE.MeshBasicMaterial({ map: makeSignTex(t1, t2, "#0f172a", "#fde047"), side: THREE.DoubleSide })
+      );
+      board.position.set(hx, 7.8, hz); furnitureGroup.add(board);
+    }
+
+    // Roadside resting cows (subtle cream silhouettes near footpaths)
+    for (const [cx, cz] of [[-58, 27], [64, 26]]) {
+      const cow = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 1.0), new THREE.MeshStandardMaterial({ color: 0xf5efe6, roughness: 0.9 }));
+      cow.position.set(cx, 0.6, cz); cow.castShadow = true; furnitureGroup.add(cow);
+    }
+    scene.add(furnitureGroup);
+
+    // =========================================================================
+    // STEP 7: MOVING TRAFFIC (cars, yellow-green autos, red BRTS buses on lanes)
+    // =========================================================================
+    const trafficGroup = new THREE.Group();
+    const npcTraffic = [];
+    function makeNpc(kind) {
+      const g = new THREE.Group();
+      if (kind === "bus") {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.4, 10.5), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45 }));
+        b.position.y = 2.0; b.castShadow = true; g.add(b);
+      } else if (kind === "auto") {
+        const lo = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.0, 3.4), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.5 }));
+        lo.position.y = 0.85; g.add(lo);
+        const hi = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.1, 2.8), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.6 }));
+        hi.position.set(0, 1.85, 0.15); hi.castShadow = true; g.add(hi);
+      } else {
+        const c = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.15, 5.6), new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.35, metalness: 0.4 }));
+        c.position.y = 0.95; c.castShadow = true; g.add(c);
+      }
+      trafficGroup.add(g);
+      return g;
+    }
+    for (let i = 0; i < 6; i++) {
+      const kind = i % 3 === 0 ? "bus" : i % 3 === 1 ? "auto" : "car";
+      const onBrts = kind === "bus";
+      npcTraffic.push({
+        mesh: makeNpc(kind),
+        axis: onBrts ? "z" : "x",
+        lanePos: onBrts ? (i === 0 ? -2.2 : 2.2) : (i % 2 === 0 ? 10 : 19),
+        pos: -140 + i * 55,
+        dir: i % 2 === 0 ? 1 : -1,
+        speed: kind === "bus" ? 14 : kind === "auto" ? 11 : 17,
+      });
+    }
+    scene.add(trafficGroup);
+
+    // =========================================================================
+    // STEP 8: GOLDEN HOUR SKY, WARM SUN & MATCHING FOG
+    // =========================================================================
+    const skyColor = new THREE.Color(0xf6a96c);
+    scene.background = skyColor;
+    scene.fog = new THREE.FogExp2(0xe69f6c, 0.0036);
+
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(720, 24, 16),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide, depthWrite: false,
+        uniforms: { top: { value: new THREE.Color(0x2e4a7d) }, mid: { value: new THREE.Color(0xf28f52) }, bot: { value: new THREE.Color(0xfcd59a) } },
+        vertexShader: `varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+        fragmentShader: `uniform vec3 top,mid,bot; varying vec3 vP; void main(){ float h=clamp(vP.y,0.0,1.0); vec3 c=mix(bot,mid,smoothstep(0.0,0.22,h)); c=mix(c,top,smoothstep(0.2,0.75,h)); gl_FragColor=vec4(c,1.0); }`,
+      })
+    );
+    scene.add(skyDome);
+
+    // =========================================================================
+    // STEP 9: ATMOSPHERE (floating golden dust motes & birds over Upper Lake)
+    // =========================================================================
+    const atmosGroup = new THREE.Group();
+    const dustGeo = new THREE.BufferGeometry();
+    const dustPos = new Float32Array(420 * 3);
+    for (let i = 0; i < 420; i++) {
+      dustPos[i * 3] = (Math.random() - 0.5) * 260;
+      dustPos[i * 3 + 1] = 0.8 + Math.random() * 14;
+      dustPos[i * 3 + 2] = (Math.random() - 0.5) * 200;
+    }
+    dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
+    const dustPoints = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xffdf9a, size: 0.45, transparent: true, opacity: 0.55 }));
+    atmosGroup.add(dustPoints);
+
+    const birds = [];
+    const birdMat = new THREE.MeshBasicMaterial({ color: 0x1e1815, side: THREE.DoubleSide });
+    for (let b = 0; b < 14; b++) {
+      const bg = new THREE.Group();
+      const wL = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.35), birdMat); wL.position.x = -0.55;
+      const wR = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.35), birdMat); wR.position.x = 0.55;
+      bg.add(wL, wR);
+      bg.position.set(-80 + b * 14, 18 + (b % 4) * 3, -38 - (b % 5) * 14);
+      atmosGroup.add(bg);
+      birds.push({ g: bg, wL, wR, phase: b * 0.9, baseX: bg.position.x, baseZ: bg.position.z });
+    }
+    scene.add(atmosGroup);
+
+    // =========================================================================
+    // STEP 10: DRIVABLE CAR PHYSICS, CHASE CAMERA & AUTO-DRIVE MODE
+    // =========================================================================
+    const keys = new Set();
+    window.addEventListener("keydown", (e) => {
+      keys.add(e.code);
+      if (e.code === "KeyP") toggleAutoDrive();
+      if (e.code >= "Digit1" && e.code <= "Digit9") applyStep(Number(e.code.replace("Digit", "")));
+    });
+    window.addEventListener("keyup", (e) => keys.delete(e.code));
+
+    let autoDrive = true;
+    const autoBtn = document.getElementById("autodrive-btn");
+    const driveModeEl = document.getElementById("drive-mode");
+    const speedValEl = document.getElementById("speed-val");
+
+    function toggleAutoDrive() {
+      autoDrive = !autoDrive;
+      autoBtn.classList.toggle("active", autoDrive);
+      driveModeEl.textContent = autoDrive ? "AUTO-DRIVE" : "MANUAL WASD";
+    }
+    autoBtn.addEventListener("click", toggleAutoDrive);
+
+    const carState = { speed: 0, heading: -Math.PI / 2, autoT: 0 };
+
+    // =========================================================================
+    // STEP 11: POST-PROCESSING (ACES Filmic, Bloom, Vignette & Film Grain)
+    // =========================================================================
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.32, 0.45, 0.88);
+    composer.addPass(bloomPass);
+
+    const FilmVignetteShader = {
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uSpeedRatio: { value: 0 }, uEnabled: { value: 1 } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+      fragmentShader: `
+        uniform sampler2D tDiffuse; uniform float uTime, uSpeedRatio, uEnabled; varying vec2 vUv;
+        float rand(vec2 co){ return fract(sin(dot(co.xy, vec2(12.9898,78.233))) * 43758.5453); }
+        void main(){
+          vec2 dir = vUv - 0.5;
+          float d = length(dir);
+          // STEP 12: Subtle radial motion blur at higher speed
+          vec4 c = texture2D(tDiffuse, vUv);
+          if (uEnabled > 0.5 && uSpeedRatio > 0.15) {
+            vec4 c2 = texture2D(tDiffuse, vUv - dir * 0.014 * uSpeedRatio);
+            c = mix(c, c2, 0.35 * uSpeedRatio);
+          }
+          if (uEnabled > 0.5) {
+            float vig = smoothstep(0.32, 0.92, d);
+            c.rgb *= (1.0 - vig * 0.32);
+            float grain = (rand(vUv + fract(uTime)) - 0.5) * 0.035;
+            c.rgb += grain;
+          }
+          gl_FragColor = c;
+        }`,
+    };
+    const filmPass = new ShaderPass(FilmVignetteShader);
+    composer.addPass(filmPass);
+    composer.addPass(new OutputPass());
+
+    // =========================================================================
+    // STEP 12: SPEED FEEL & INTERACTIVE 12-STEP SHOWCASE CONTROLS
+    // =========================================================================
+    const STEP_META = [
+      { n: 1,  title: "Base scene",             hi: "Flat zameen, simple grey boxes aur basic car — shuruat yahan se." },
+      { n: 2,  title: "Road network",           hi: "BRTS red bus lane, roundabout aur lakeside road jud gaye." },
+      { n: 3,  title: "The lake",               hi: "Bada Talab (Upper Lake), ghat ki seedhiyan aur boats tair rahi hain." },
+      { n: 4,  title: "Bhopal palette",         hi: "Cream, ochre aur pale pink buildings — arched windows ke saath." },
+      { n: 5,  title: "Landmark silhouettes",   hi: "Taj-ul-Masajid ke gumbad, mandir shikhara aur colonial block." },
+      { n: 6,  title: "Street furniture",       hi: "Golden streetlights, Hindi hoardings, neem ke ped aur cows." },
+      { n: 7,  title: "Traffic",                hi: "Apni-apni lane mein chalti cars, autos aur red BRTS buses." },
+      { n: 8,  title: "Golden hour",            hi: "Shaam ki sunahri dhoop, lambi parchhai aur matching haze." },
+      { n: 9,  title: "Atmosphere",             hi: "Hawa mein udti golden dust aur talab ke upar udte pakshi." },
+      { n: 10, title: "Drivable physics",       hi: "Smooth WASD drive aur lag ke saath follow karne wala chase cam." },
+      { n: 11, title: "Cinematic film look",    hi: "ACES tone mapping, bloom, vignette aur halka film grain." },
+      { n: 12, title: "Speed feel",             hi: "Tez raftaar ke saath motion blur aur camera shake — full travel film!" },
+    ];
+
+    let currentStep = 12;
+    const stepBtnsEl = document.getElementById("step-buttons");
+    for (const s of STEP_META) {
+      const b = document.createElement("button");
+      b.className = "btn" + (s.n === 12 ? " active" : "");
+      b.textContent = String(s.n);
+      b.dataset.step = String(s.n);
+      b.addEventListener("click", () => applyStep(s.n));
+      stepBtnsEl.appendChild(b);
+    }
+
+    function applyStep(n) {
+      currentStep = n;
+      const meta = STEP_META[n - 1];
+      document.getElementById("step-label").textContent = `STEP ${n} / 12 • ${meta.title.toUpperCase()}`;
+      document.getElementById("step-title").textContent = `Bhopal Golden Hour • ${meta.title}`;
+      document.getElementById("step-hinglish").textContent = meta.hi;
+      document.querySelectorAll("#step-buttons .btn").forEach((b) => b.classList.toggle("active", Number(b.dataset.step) === n));
+
+      roadGroup.visible = n >= 2;
+      lakeGroup.visible = n >= 3;
+      for (const b of bldgMeshes) {
+        b.material = n >= 4 ? b.userData.palMat : b.userData.greyMat;
+        if (b.userData.detail) b.userData.detail.visible = n >= 4;
+      }
+      landmarksGroup.visible = n >= 5;
+      furnitureGroup.visible = n >= 6;
+      trafficGroup.visible = n >= 7;
+      skyDome.visible = n >= 8;
+      scene.fog = n >= 8 ? new THREE.FogExp2(0xe69f6c, 0.0036) : null;
+      scene.background = new THREE.Color(n >= 8 ? 0xf6a96c : 0x9ec5e6);
+      atmosGroup.visible = n >= 9;
+      bloomPass.enabled = n >= 11;
+      filmPass.uniforms.uEnabled.value = n >= 11 ? 1 : 0;
+    }
+    applyStep(12);
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      waterMat.uniforms.uTime.value = t;
+      for (let i = 0; i < boats.length; i++) boats[i].position.y = -0.35 + Math.sin(t * 1.6 + i) * 0.12;
+
+      // Update moving NPC lanes
+      if (currentStep >= 7) {
+        for (const n of npcTraffic) {
+          n.pos += n.dir * n.speed * dt;
+          if (n.pos > 180) n.pos = -180;
+          if (n.pos < -180) n.pos = 180;
+          if (n.axis === "x") {
+            n.mesh.position.set(n.pos, 0.2, n.lanePos);
+            n.mesh.rotation.y = n.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+          } else {
+            n.mesh.position.set(n.lanePos, 0.2, n.pos);
+            n.mesh.rotation.y = n.dir > 0 ? Math.PI : 0;
+          }
+        }
+      }
+
+      // Birds flapping over Upper Lake
+      if (currentStep >= 9) {
+        for (const b of birds) {
+          b.g.position.x = b.baseX + Math.sin(t * 0.35 + b.phase) * 28;
+          b.g.position.z = b.baseZ + Math.cos(t * 0.28 + b.phase) * 14;
+          const flap = Math.sin(t * 7.5 + b.phase) * 0.55;
+          b.wL.rotation.z = flap; b.wR.rotation.z = -flap;
+        }
+        dustPoints.rotation.y = t * 0.015;
+      }
+
+      // Player drive physics (WASD or Auto-Drive cruise along VIP Road)
+      const maxSpd = currentStep >= 12 ? 42 : 28;
+      if (autoDrive) {
+        carState.speed = THREE.MathUtils.lerp(carState.speed, currentStep >= 12 ? 32 : 20, dt * 1.8);
+        carState.autoT += dt * 0.12;
+        const targetX = Math.sin(carState.autoT) * 140;
+        const targetZ = 14 + Math.cos(carState.autoT * 2) * 3.5;
+        const dx = targetX - playerCar.position.x;
+        const dz = targetZ - playerCar.position.z;
+        const targetH = Math.atan2(-dx, -dz);
+        let dh = targetH - carState.heading;
+        while (dh > Math.PI) dh -= Math.PI * 2;
+        while (dh < -Math.PI) dh += Math.PI * 2;
+        carState.heading += dh * Math.min(1, dt * 2.5);
+      } else {
+        const gas = keys.has("KeyW") || keys.has("ArrowUp");
+        const brk = keys.has("KeyS") || keys.has("ArrowDown");
+        const left = keys.has("KeyA") || keys.has("ArrowLeft");
+        const right = keys.has("KeyD") || keys.has("ArrowRight");
+        if (gas) carState.speed = Math.min(maxSpd, carState.speed + 26 * dt);
+        else if (brk) carState.speed = Math.max(-14, carState.speed - 32 * dt);
+        else carState.speed *= Math.pow(0.25, dt);
+        const steer = ((left ? 1 : 0) - (right ? 1 : 0)) * (Math.abs(carState.speed) > 0.5 ? 1 : 0.2);
+        carState.heading += steer * 1.8 * dt * (carState.speed >= 0 ? 1 : -1);
+      }
+
+      playerCar.position.x -= Math.sin(carState.heading) * carState.speed * dt;
+      playerCar.position.z -= Math.cos(carState.heading) * carState.speed * dt;
+      playerCar.rotation.y = carState.heading;
+      for (const w of playerWheels) w.rotation.x -= carState.speed * dt * 1.5;
+
+      const kmh = Math.round(Math.abs(carState.speed) * 2.2);
+      speedValEl.textContent = String(kmh);
+
+      // Chase camera with lag + subtle speed shake & dynamic FOV (Step 10 & 12)
+      const speedRatio = Math.min(1, Math.abs(carState.speed) / 38);
+      const shake = currentStep >= 12 ? (Math.sin(t * 28) * 0.06 * speedRatio) : 0;
+      const sinH = Math.sin(carState.heading), cosH = Math.cos(carState.heading);
+      const desiredCam = new THREE.Vector3(
+        playerCar.position.x + sinH * 13.5,
+        4.6 + shake,
+        playerCar.position.z + cosH * 13.5
+      );
+      camera.position.lerp(desiredCam, currentStep >= 10 ? 1 - Math.pow(0.015, dt) : 1);
+      camera.lookAt(playerCar.position.x - sinH * 10, 1.8, playerCar.position.z - cosH * 10);
+      camera.fov = currentStep >= 12 ? (58 + speedRatio * 10) : 58;
+      camera.updateProjectionMatrix();
+
+      sunLight.position.set(playerCar.position.x - 90, 46, playerCar.position.z - 120);
+      sunLight.target.position.copy(playerCar.position);
+
+      filmPass.uniforms.uTime.value = t;
+      filmPass.uniforms.uSpeedRatio.value = currentStep >= 12 ? speedRatio : 0;
+
+      if (currentStep >= 11) composer.render();
+      else renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
