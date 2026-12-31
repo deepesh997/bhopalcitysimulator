@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230f172a' stroke='%23f59e0b' stroke-width='4'/%3E%3Ctext x='32' y='42' font-size='32' text-anchor='middle'%3E%F0%9F%9B%BA%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=walk1" />
+  <link rel="stylesheet" href="./styles.css?v=msn1" />
   <script type="importmap">
     {
       "imports": {
@@ -182,6 +182,7 @@
         <button id="mode-btn" class="btn-secondary">Exit<br/><span>उतरें</span></button>
         <button id="horn-btn" class="btn-secondary">Horn<br/><span>हॉर्न</span></button>
         <button id="ny-btn" class="btn-secondary ny-pill-btn" title="Happy New Year 2027 Wish & Share">🎆 2027<br/><span>शेयर करें</span></button>
+        <button id="missions-btn" class="btn-secondary" title="Bhopal City Missions">🎯 Missions<br/><span>मिशन</span></button>
         <button id="job-btn" class="btn-primary btn-sm">Start Fare<br/><span>सवारी लें</span></button>
       </div>
     </div>
@@ -254,6 +255,17 @@
       <div class="touch-cluster right">
         <button data-ctrl="brake" class="touch-btn brake" aria-label="Brake or Reverse">▼</button>
         <button data-ctrl="gas" class="touch-btn gas" aria-label="Accelerate">▲</button>
+      </div>
+    </div>
+
+    <!-- Bhopal City Missions Board Modal -->
+    <div id="missions-modal" class="modal hidden">
+      <div class="modal-card missions-card">
+        <div class="modal-head">
+          <h2>🎯 Bhopal City Missions • भोपाल मिशन</h2>
+          <button id="missions-close-btn" class="btn-mini close-x">✕</button>
+        </div>
+        <div id="missions-list" class="missions-list"></div>
       </div>
     </div>
 
@@ -344,6 +356,6 @@
     <div class="footer-attrib">Map data © OpenStreetMap contributors (ODbL 1.0) • Weather: Open-Meteo</div>
   </div>
 
-  <script type="module" src="./src/main.js?v=btn1"></script>
+  <script type="module" src="./src/main.js?v=msn1"></script>
 </body>
 </html>

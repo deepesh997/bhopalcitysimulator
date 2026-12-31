@@ -42,6 +42,7 @@ import { buildKitShopsAndTowers } from "./kit3d/shopsAndTowers.js?v=kit5";
 import { Bits } from "./kit3d/fx.js?v=kit5";
 import { Skids } from "./kit3d/skids.js?v=kit5";
 import { createFireworksSystem, getNewYearCountdownIST, openWhatsAppShare, nativeOrCopyShare, buildBhopalNewYearDecor } from "./newYear2027.js?v=ny2027b";
+import { BHOPAL_MISSIONS } from "./missions.js?v=msn1";
 
 // --- Services ---
 const profile = loadProfile();
@@ -137,6 +138,10 @@ const nyPreviewText = $("ny-preview-text");
 const nyWhatsappBtn = $("ny-whatsapp-btn");
 const nyCopyBtn = $("ny-copy-btn");
 const nyFwBtn = $("ny-fw-btn");
+const missionsBtn = $("missions-btn");
+const missionsModal = $("missions-modal");
+const missionsCloseBtn = $("missions-close-btn");
+const missionsListEl = $("missions-list");
 const walkActions = $("walk-actions");
 const walkRunBtn = $("walk-run-btn");
 const walkJumpBtn = $("walk-jump-btn");
@@ -1053,6 +1058,48 @@ const HINDI_PASSENGER_LINES = [
 let rideChatIdx = 0;
 let lastRideChatAt = 0;
 
+function startCustomMission(mDef) {
+  mission = {
+    stage: "pickup",
+    pickup: mDef.pickup,
+    dropoff: mDef.dropoff,
+    fare: mDef.reward,
+    custom: mDef,
+  };
+  updateBeaconVisual();
+  updateJobUI();
+  missionsModal?.classList.add("hidden");
+  showToast("info", `${mDef.icon} ${mDef.titleEn}: ₹${mDef.reward}`, `${mDef.icon} ${mDef.titleHi}: ₹${mDef.reward}`);
+}
+
+function renderMissionsModal() {
+  if (!missionsListEl) return;
+  missionsListEl.innerHTML = "";
+  for (const m of BHOPAL_MISSIONS) {
+    const row = document.createElement("div");
+    row.className = "mission-item";
+    row.innerHTML = `
+      <div class="mission-item-info">
+        <div class="mission-item-title">${m.icon} ${m.titleEn} • ${m.titleHi}</div>
+        <div class="mission-item-desc">${lang === "hi" ? m.descHi : m.descEn}</div>
+      </div>
+      <div class="mission-item-reward">₹${m.reward}</div>
+    `;
+    const btn = document.createElement("button");
+    btn.className = "btn-primary btn-sm";
+    btn.textContent = lang === "hi" ? "शुरू करें" : "Start";
+    btn.addEventListener("click", () => startCustomMission(m));
+    row.appendChild(btn);
+    missionsListEl.appendChild(row);
+  }
+}
+
+missionsBtn?.addEventListener("click", () => {
+  renderMissionsModal();
+  missionsModal?.classList.toggle("hidden");
+});
+missionsCloseBtn?.addEventListener("click", () => missionsModal?.classList.add("hidden"));
+
 function startMission() {
   const stops = activeStops();
   const pickupIdx = Math.floor(Math.random() * stops.length);
@@ -1102,13 +1149,14 @@ function checkMissionProgress() {
     lastRideChatAt = performance.now();
     updateBeaconVisual();
     updateJobUI();
-    const en = `Bhaiya, jaldi se ${mission.dropoff.nameEn} le chalo!`;
-    const hi = `भैया, जल्दी से ${mission.dropoff.nameHi} ले चलो!`;
-    showToast("success", `Passenger seated! ${en}`, hi);
-    appendChatMessage("Passenger", en, "peer");
+    const en = mission.custom ? mission.custom.midLineEn : `Bhaiya, jaldi se ${mission.dropoff.nameEn} le chalo!`;
+    const hi = mission.custom ? mission.custom.midLineHi : `भैया, जल्दी से ${mission.dropoff.nameHi} ले चलो!`;
+    showToast("success", mission.custom ? en : `Passenger seated! ${en}`, hi);
+    appendChatMessage(mission.custom ? mission.custom.titleEn : "Passenger", en, "peer");
     speechService.speak(hi, { role: "peer", preferHindi: true });
   } else {
     const fare = mission.fare;
+    const wasCustom = mission.custom;
     const xpGain = 35 + Math.floor(fare / 10);
     profile.cash += fare;
     profile.totalEarned += fare;
@@ -1122,12 +1170,15 @@ function checkMissionProgress() {
     updateBeaconVisual();
     updateProfileUI();
     updateJobUI();
-    const byeHi = `धन्यवाद भैया! ये लीजिए आपका किराया ${fare} रुपये!`;
-    appendChatMessage("Passenger", `Dhanyavaad bhaiya! Here is your ₹${fare} fare!`, "peer");
+    fireworks2027.triggerBurst(ax, az);
+    const byeHi = wasCustom
+      ? `मिशन पूरा! ${fare} रुपये मिले!`
+      : `धन्यवाद भैया! ये लीजिए आपका किराया ${fare} रुपये!`;
+    appendChatMessage(wasCustom ? wasCustom.titleEn : "Passenger", `Mission complete! Earned ₹${fare}!`, "peer");
     speechService.speak(byeHi, { role: "peer", preferHindi: true });
     const msg = leveledUp
-      ? [`Fare +₹${fare} • ★★★★★ • Level Up to Lv.${profile.level}!`, `₹${fare} मिले • अब लेवल ${profile.level}!`]
-      : [`Fare +₹${fare} • ★★★★★ (+${xpGain} XP) — Dhanyavaad!`, `सवारी पूरी! ₹${fare} मिले (+${xpGain} XP) — धन्यवाद!`];
+      ? [`+₹${fare} • ★★★★★ • Level Up to Lv.${profile.level}!`, `₹${fare} मिले • अब लेवल ${profile.level}!`]
+      : [`+₹${fare} • ★★★★★ (+${xpGain} XP) — Complete!`, `मिशन पूरा! ₹${fare} मिले (+${xpGain} XP)!`];
     showToast("success", msg[0], msg[1]);
   }
 }
