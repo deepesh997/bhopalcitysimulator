@@ -6,15 +6,14 @@ export const BHOPAL_ORIGIN = {
   lng: 77.3980,
 };
 
-// Exact scale linking our game world units to real Bhopal degrees
-// (~450 game units spans ~3.2 km across Upper Lake -> New Market -> MP Nagar / Kolar Road)
-const METERS_PER_GAME_UNIT = 7.0;
+// Exact scale linking our game world units 1:1 to real Bhopal meters (2 units = 1 meter)
+const METERS_PER_GAME_UNIT = 0.5;
 const DEG_LAT_PER_METER = 1 / 111320;
 const DEG_LNG_PER_METER = 1 / (111320 * Math.cos((BHOPAL_ORIGIN.lat * Math.PI) / 180));
 
 export function worldToLngLat(x, z) {
   const lng = BHOPAL_ORIGIN.lng + x * METERS_PER_GAME_UNIT * DEG_LNG_PER_METER;
-  const lat = BHOPAL_ORIGIN.lat - (z - 14) * METERS_PER_GAME_UNIT * DEG_LAT_PER_METER;
+  const lat = BHOPAL_ORIGIN.lat - z * METERS_PER_GAME_UNIT * DEG_LAT_PER_METER;
   return [lng, lat];
 }
 

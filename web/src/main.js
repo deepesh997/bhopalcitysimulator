@@ -21,13 +21,14 @@ import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buil
 import { buildBigBhopalExtension } from "./bigBhopalExtension.js?v=big2";
 import { buildBhopalStreetEnhancements } from "./bhopalStreetDetail.js?v=ma1";
 import { buildCarvedMandir, buildFloatingLakeFlowers } from "./mandirWaterArt.js?v=art1";
+import { buildOsmBhopalCity } from "./osmCityBuilder.js?v=osm2";
 import { createTextTexture } from "./textures.js";
 import { MultiplayerService } from "./multiplayerService.js?v=motu2";
 import { TimeService } from "./timeService.js";
 import { WeatherService } from "./weatherService.js";
 import { AudioService } from "./audioService.js?v=desi1";
 import { SpeechService } from "./speechService.js?v=motu2";
-import { OpenFreeMapService } from "./openFreeMapService.js?v=ofm1";
+import { OpenFreeMapService } from "./openFreeMapService.js?v=osm1";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=big1";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
 import { buildKolarWorld } from "./kolarMap.js";
@@ -103,6 +104,7 @@ const voiceBtn = $("voice-btn");
 const chatMessages = $("chat-messages");
 const chatForm = $("chat-form");
 const chatInput = $("chat-input");
+const districtOsmBtn = $("district-osm-btn");
 const districtVipBtn = $("district-vip-btn");
 const districtKolarBtn = $("district-kolar-btn");
 const musicBtn = $("music-btn");
@@ -257,6 +259,7 @@ sun.shadow.camera.right = sd;
 sun.shadow.camera.top = sd;
 sun.shadow.camera.bottom = -sd;
 scene.add(sun);
+scene.add(sun.target);
 
 const { lake, waterTex, waterMat, skyDome, sunDisc, lampBulbs, lampLights, lampCones, coneMat, boats, signals, colliders, clouds } = buildWorld(scene);
 buildBigBhopalExtension(scene, colliders);
@@ -273,20 +276,27 @@ const vipWorldObjects = scene.children.filter(
 const kolarWorld = buildKolarWorld();
 kolarWorld.group.visible = false;
 scene.add(kolarWorld.group);
+
+const osmColliders = [];
+let osmCity = null;
 let activeDistrict = "vip";
 
 const activeStops = () => (activeDistrict === "kolar" ? KOLAR_STOPS : STOPS);
 const activePois = () => (activeDistrict === "kolar" ? KOLAR_POIS : MAP_POIS);
-const activeColliders = () => (activeDistrict === "kolar" ? kolarWorld.colliders : colliders);
+const activeColliders = () => (activeDistrict === "kolar" ? kolarWorld.colliders : activeDistrict === "osm" ? osmColliders : colliders);
 const activeRoute = (fx, fz, tx, tz) => (activeDistrict === "kolar" ? computeKolarRoute(fx, fz, tx, tz) : computeRoute(fx, fz, tx, tz));
 
 function switchDistrict(district) {
-  if (district !== "vip" && district !== "kolar") return;
+  if (district !== "vip" && district !== "kolar" && district !== "osm") return;
+  if (district === "osm" && !osmCity) return;
   activeDistrict = district;
   const isKolar = district === "kolar";
-  for (const obj of vipWorldObjects) obj.visible = !isKolar;
+  const isOsm = district === "osm";
+  for (const obj of vipWorldObjects) obj.visible = !isKolar && !isOsm;
   kolarWorld.group.visible = isKolar;
-  districtVipBtn?.classList.toggle("active", !isKolar);
+  if (osmCity) osmCity.group.visible = isOsm;
+  districtOsmBtn?.classList.toggle("active", isOsm);
+  districtVipBtn?.classList.toggle("active", !isKolar && !isOsm);
   districtKolarBtn?.classList.toggle("active", isKolar);
 
   mission = null;
@@ -295,19 +305,43 @@ function switchDistrict(district) {
   updateJobUI();
   renderPoiList(mapSearch?.value || "");
 
-  if (isKolar) {
+  if (isOsm && osmCity) {
+    const sp = osmCity.vipSpawn;
+    vehicle.x = sp.x; vehicle.z = sp.z; vehicle.heading = sp.heading; vehicle.speed = 0;
+    human.x = sp.x + 4; human.z = sp.z + 4; human.heading = sp.heading;
+    // Place Bhopal residents around spawn so you see them walking & gesturing immediately
+    cityPlayers.forEach((p, idx) => {
+      const ang = (idx / cityPlayers.length) * Math.PI * 2;
+      p.x = sp.x + Math.cos(ang) * (16 + (idx % 3) * 8);
+      p.z = sp.z + Math.sin(ang) * (16 + (idx % 3) * 8);
+      p.targetX = sp.x + Math.cos(ang + 1.2) * 24;
+      p.targetZ = sp.z + Math.sin(ang + 1.2) * 24;
+    });
+    showToast("success", `Real Bhopal (OSM): ${osmCity.roadCount} roads & ${osmCity.buildingCount} buildings!`, `असली भोपाल (OSM) मैप लोड हो गया!`);
+  } else if (isKolar) {
     vehicle.x = -6.5; vehicle.z = 12; vehicle.heading = 0; vehicle.speed = 0;
     human.x = -14.5; human.z = 12; human.heading = 0;
     showToast("success", "Welcome to Kolar Road, Bhopal!", "कोलार रोड, भोपाल में स्वागत है!");
   } else {
     vehicle.x = -28; vehicle.z = 8.6; vehicle.heading = -Math.PI / 2; vehicle.speed = 0;
     human.x = -28; human.z = 4.2; human.heading = -Math.PI / 2;
-    showToast("success", "Returned to VIP Road • Boat Club", "वीआईपी रोड • बोट क्लब पर वापस!");
+    showToast("success", "Returned to VIP Waterfront • Boat Club", "वीआईपी रोड • बोट क्लब पर वापस!");
   }
   applyEnvironment();
 }
+districtOsmBtn?.addEventListener("click", () => switchDistrict("osm"));
 districtVipBtn?.addEventListener("click", () => switchDistrict("vip"));
 districtKolarBtn?.addEventListener("click", () => switchDistrict("kolar"));
+
+// Load Real OpenStreetMap Bhopal City (398 curved roads + 1,810 extruded buildings) & activate 1:1 with OpenFreeMap!
+buildOsmBhopalCity(scene, osmColliders)
+  .then((city) => {
+    osmCity = city;
+    switchDistrict("osm");
+  })
+  .catch((err) => {
+    console.warn("OSM city fallback to VIP Waterfront:", err);
+  });
 let autoMesh = buildVehicleMesh("auto", buildAutoRickshaw);
 scene.add(autoMesh);
 
@@ -632,24 +666,68 @@ const cityPlayers = PLAYER_ROSTER.map((p, idx) => {
   return { ...p, wps, mesh, heading: Math.PI / 2, targetX: wp.x, targetZ: wp.z, pauseTimer: idx * 0.4, walkPhase: idx * 1.1 };
 });
 
+const MOOD_SHARE_LINES = [
+  ["😊 Feeling happy by Upper Lake!", "😊 बड़े तालाब के पास बहुत अच्छा लग रहा है!"],
+  ["😋 Craving hot Bhopal Poha & Samosa!", "😋 गरम-गरम भोपाल पोहा और समोसा खाने का मन है!"],
+  ["🎶 Loving this classic Bollywood radio tune!", "🎶 पुराने ज़माने का गाना बड़ा मस्त बज रहा है!"],
+  ["🌤️ Enjoying the cool Bhopal breeze today!", "🌤️ आज भोपाल की ठंडी हवा बहुत प्यारी है!"],
+];
 let lastGreetMs = 0;
+let moodIdx = 0;
 function updateCityPlayers(now, dt) {
-  for (const p of cityPlayers) {
-    if (p.pauseTimer > 0) {
+  const px = playerMode === "driving" ? vehicle.x : human.x;
+  const pz = playerMode === "driving" ? vehicle.z : human.z;
+
+  for (let i = 0; i < cityPlayers.length; i++) {
+    const p = cityPlayers[i];
+    // Check if another resident is nearby to stop, face each other, gesture with hands, and share moods!
+    let partner = null;
+    for (let j = 0; j < cityPlayers.length; j++) {
+      if (i === j) continue;
+      const q = cityPlayers[j];
+      if (Math.hypot(q.x - p.x, q.z - p.z) < 8.5) {
+        partner = q;
+        break;
+      }
+    }
+
+    if (partner) {
+      // Face partner and animate natural expressive hand-talking gestures
+      p.heading = Math.atan2(-(partner.x - p.x), -(partner.z - p.z));
+      const talkT = now * 0.006 + i;
+      p.mesh.userData.legL.rotation.x *= 0.85;
+      p.mesh.userData.legR.rotation.x *= 0.85;
+      p.mesh.userData.armR.rotation.x = -0.75 + Math.sin(talkT) * 0.45;
+      p.mesh.userData.armR.rotation.z = -0.2 + Math.cos(talkT * 0.8) * 0.18;
+      p.mesh.userData.armL.rotation.x = -0.45 + Math.cos(talkT * 1.1) * 0.35;
+      if (started && now - lastGreetMs > 11000 && Math.hypot(px - p.x, pz - p.z) < 28) {
+        lastGreetMs = now;
+        const [mEn, mHi] = MOOD_SHARE_LINES[moodIdx % MOOD_SHARE_LINES.length];
+        moodIdx += 1;
+        showToast("info", `${p.nameEn} → ${partner.nameEn}: ${mEn}`, `${p.nameHi} → ${partner.nameHi}: ${mHi}`);
+        appendChatMessage(`${p.nameEn} & ${partner.nameEn}`, mEn, "peer");
+      }
+    } else if (p.pauseTimer > 0) {
       p.pauseTimer -= dt;
       p.mesh.userData.legL.rotation.x *= 0.85;
       p.mesh.userData.legR.rotation.x *= 0.85;
       p.mesh.userData.armL.rotation.x *= 0.85;
       p.mesh.userData.armR.rotation.x *= 0.85;
+      p.mesh.userData.armR.rotation.z *= 0.85;
     } else {
       const dx = p.targetX - p.x;
       const dz = p.targetZ - p.z;
       const dist = Math.hypot(dx, dz);
       if (dist < 2.0) {
         p.pauseTimer = 1.4 + Math.random() * 2.8;
-        const next = p.wps[Math.floor(Math.random() * p.wps.length)];
-        p.targetX = next.x;
-        p.targetZ = next.z;
+        if (activeDistrict === "osm" && osmCity) {
+          p.targetX = osmCity.vipSpawn.x + (Math.random() - 0.5) * 65;
+          p.targetZ = osmCity.vipSpawn.z + (Math.random() - 0.5) * 65;
+        } else {
+          const next = p.wps[Math.floor(Math.random() * p.wps.length)];
+          p.targetX = next.x;
+          p.targetZ = next.z;
+        }
       } else {
         const step = p.speed * dt;
         p.x += (dx / dist) * step;
@@ -661,14 +739,13 @@ function updateCityPlayers(now, dt) {
         p.mesh.userData.legR.rotation.x = -swing;
         p.mesh.userData.armL.rotation.x = -swing * 0.7;
         p.mesh.userData.armR.rotation.x = swing * 0.7;
+        p.mesh.userData.armR.rotation.z = 0;
       }
     }
     p.mesh.position.set(p.x, 0.3, p.z);
     p.mesh.rotation.y = p.heading;
 
-    const px = playerMode === "driving" ? vehicle.x : human.x;
-    const pz = playerMode === "driving" ? vehicle.z : human.z;
-    if (started && now - lastGreetMs > 12000 && Math.hypot(px - p.x, pz - p.z) < 20) {
+    if (!partner && started && now - lastGreetMs > 12000 && Math.hypot(px - p.x, pz - p.z) < 20) {
       lastGreetMs = now;
       showToast("info", p.greet[0], p.greet[1]);
     }
@@ -1319,8 +1396,10 @@ function updateGps() {
   const hasActiveTarget = Boolean(mission || customWaypoint);
 
   const route = activeRoute(px, pz, target.x, target.z);
-  if (roadNameInd && route.roadName) {
-    roadNameInd.textContent = route.roadName;
+  if (roadNameInd) {
+    roadNameInd.textContent = (activeDistrict === "osm" && osmCity)
+      ? osmCity.getRoadNameAt(px, pz)
+      : (route.roadName || "VIP Road");
   }
   if (ofmMiniArrow) {
     const headingDeg = (-ph * 180) / Math.PI;
@@ -1741,10 +1820,14 @@ function animate(now) {
     vehicle.x += -Math.sin(vehicle.heading) * vehicle.speed * dt;
     vehicle.z += -Math.cos(vehicle.heading) * vehicle.speed * dt;
     const res = resolveCollisions(vehicle.x, vehicle.z, currentSpec.colRadius, false, true);
-    vehicle.x = Math.max(-CONFIG.worldHalfX, Math.min(CONFIG.worldHalfX, res.x));
-    const zMin = activeDistrict === "kolar" ? -155 : 4.8;
-    const zMax = activeDistrict === "kolar" ? 155 : CONFIG.worldMaxZ;
+    const xLim = activeDistrict === "osm" ? 1800 : CONFIG.worldHalfX;
+    const zMin = activeDistrict === "osm" ? -1800 : activeDistrict === "kolar" ? -155 : 4.8;
+    const zMax = activeDistrict === "osm" ? 1800 : activeDistrict === "kolar" ? 155 : CONFIG.worldMaxZ;
+    vehicle.x = Math.max(-xLim, Math.min(xLim, res.x));
     vehicle.z = Math.max(zMin, Math.min(zMax, res.z));
+    // Follow vehicle with directional sun shadow frustum across the whole 4km real OSM city
+    sun.position.set(vehicle.x - 120, 110, vehicle.z - 140);
+    sun.target.position.set(vehicle.x, 0, vehicle.z);
     if (res.hit) vehicle.speed *= 0.42;
 
     const targetLean = steerDir * Math.min(1, Math.abs(vehicle.speed) / 28) * currentSpec.leanMax;
@@ -1772,10 +1855,13 @@ function animate(now) {
       elapsedSec,
       (nx, nz) => {
         const res = resolveCollisions(nx, nz, 1.0, true, true);
-        const clampedX = Math.max(-CONFIG.worldHalfX, Math.min(CONFIG.worldHalfX, res.x));
-        const clampedZ = activeDistrict === "kolar"
-          ? Math.max(-155, Math.min(155, res.z))
-          : Math.max(-72, Math.min(CONFIG.worldMaxZ, res.z)); // Swim out into Upper Lake!
+        const xLim = activeDistrict === "osm" ? 1800 : CONFIG.worldHalfX;
+        const clampedX = Math.max(-xLim, Math.min(xLim, res.x));
+        const clampedZ = activeDistrict === "osm"
+          ? Math.max(-1800, Math.min(1800, res.z))
+          : activeDistrict === "kolar"
+            ? Math.max(-155, Math.min(155, res.z))
+            : Math.max(-72, Math.min(CONFIG.worldMaxZ, res.z)); // Swim out into Upper Lake!
         return { x: clampedX, z: clampedZ };
       }
     );
