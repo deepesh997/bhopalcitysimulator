@@ -81,11 +81,12 @@ export function buildBigBhopalExtension(scene, colliders) {
   const extGroup = new THREE.Group();
   const grassTex = createGrassTexture(48, 48);
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(1400, 1400),
+    new THREE.PlaneGeometry(1400, 900),
     new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.98 })
   );
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(80, -0.06, 200);
+  // Start south of Upper Lake (z >= 0) so Upper Lake water (y = -0.45) & floating flowers are NEVER covered!
+  ground.position.set(80, -0.06, 450);
   ground.receiveShadow = true;
   extGroup.add(ground);
 

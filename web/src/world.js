@@ -595,19 +595,28 @@ export function buildWorld(scene) {
         float speed = 1.0 + uRain * 1.8;
         float h1 = sin(p.x * 0.14 + uTime * 1.5 * speed) * cos(p.y * 0.12 - uTime * 1.1 * speed);
         float h2 = sin(p.x * 0.31 - uTime * 2.1 * speed + p.y * 0.19);
-        float nx = (h1 * 0.11 + h2 * 0.06);
-        float nz = (cos(p.y * 0.18 + uTime * 1.4 * speed) * 0.1 + h2 * 0.05);
+        // Concentric ghat & boat ripples near Upper Lake shore
+        float d1 = length(p - vec2(-14.0, -18.0));
+        float d2 = length(p - vec2(18.0, -24.0));
+        float rip = sin(d1 * 0.85 - uTime * 2.8) * exp(-d1 * 0.03) * 0.12
+                  + sin(d2 * 0.9 - uTime * 2.5) * exp(-d2 * 0.03) * 0.1;
+        float nx = (h1 * 0.11 + h2 * 0.06 + rip);
+        float nz = (cos(p.y * 0.18 + uTime * 1.4 * speed) * 0.1 + h2 * 0.05 + rip);
         vec3 N = normalize(vec3(nx, 1.0, nz));
         vec3 V = normalize(cameraPosition - vWorldPos);
-        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.6);
 
         float shoreFactor = clamp(abs(vWorldPos.z) / 140.0, 0.0, 1.0);
         vec3 baseCol = mix(uShallowColor, uDeepColor, shoreFactor);
-        vec3 col = mix(baseCol, uSkyColor, clamp(fresnel * 0.72 + 0.08, 0.0, 0.85));
+        // Richer sky & sun-shimmer mirror reflections
+        vec3 R = reflect(-V, N);
+        float skyRef = clamp(R.y * 0.8 + 0.25, 0.0, 1.0);
+        vec3 reflectCol = mix(uSkyColor, uSunColor * 0.95, pow(max(dot(R, normalize(uSunDir)), 0.0), 6.0) * 0.55);
+        vec3 col = mix(baseCol, reflectCol, clamp(fresnel * 0.82 * skyRef + 0.12, 0.0, 0.9));
 
         vec3 H = normalize(normalize(uSunDir) + V);
-        float spec = pow(max(dot(N, H), 0.0), 96.0);
-        col += uSunColor * spec * 1.35;
+        float spec = pow(max(dot(N, H), 0.0), 110.0);
+        col += uSunColor * spec * 1.55;
 
         float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
         col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
@@ -1380,11 +1389,41 @@ function createNpcFaceMaterial(isFemale = false, hasMustache = true) {
   return new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6 });
 }
 
+function createSssSkinMaterial(hex) {
+  // Physically-based Subsurface Scattering approximation on human skin (warm peach-red backlit glow)
+  return new THREE.MeshPhysicalMaterial({
+    color: hex,
+    roughness: 0.48,
+    metalness: 0.0,
+    sheen: 0.5,
+    sheenRoughness: 0.6,
+    sheenColor: new THREE.Color(0xff7b54),
+    thickness: 0.7,
+    attenuationColor: new THREE.Color(0xd9482b),
+    attenuationDistance: 0.45,
+  });
+}
+
+function createSilkMaterial(hex) {
+  // Realistic Indian silk fabric shader properties (luminous sheen + subtle iridescent fold shimmer)
+  return new THREE.MeshPhysicalMaterial({
+    color: hex,
+    roughness: 0.32,
+    metalness: 0.06,
+    sheen: 1.0,
+    sheenRoughness: 0.24,
+    sheenColor: new THREE.Color(0xffe4b5),
+    iridescence: 0.38,
+    iridescenceIOR: 1.32,
+  });
+}
+
 export function buildPlayerCharacter(nameEn, nameHi, shirtHex = 0x06b6d4, pantsHex = 0x1e3a8a, badgeBg = "#0e7490") {
   const g = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xc68652, roughness: 0.65 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.72 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: pantsHex, roughness: 0.85 });
+  const isFemale = ["Priya", "Neha", "Meera"].includes(nameEn);
+  const skinMat = createSssSkinMaterial(isFemale ? 0xd99b6c : 0xc68652);
+  const shirtMat = isFemale ? createSilkMaterial(shirtHex) : new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.62 });
+  const pantsMat = isFemale ? createSilkMaterial(pantsHex) : new THREE.MeshStandardMaterial({ color: pantsHex, roughness: 0.85 });
   const shoeMat = new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.8 });
 
   // Soft ground contact shadow
@@ -1436,24 +1475,51 @@ export function buildPlayerCharacter(nameEn, nameHi, shirtHex = 0x06b6d4, pantsH
   armR.position.set(0.74, 2.15, 0);
   g.add(armR);
 
-  // Head, hair & eyes
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 14), skinMat);
+  // Soft round 3D head, cheeks, nose bridge, hair & long flowing hair for women
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.47, 18, 16), skinMat);
+  head.scale.set(1.02, 0.96, 1.0); // Soft round facial silhouette
   head.position.y = 3.35;
   head.castShadow = true;
   g.add(head);
 
+  // Subtle 3D nose bridge & soft rounded cheeks so face has real 3D form from side angles
+  const nose3d = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.14, 8), skinMat);
+  nose3d.rotation.x = -Math.PI / 2.2;
+  nose3d.position.set(0, 3.32, -0.49);
+  g.add(nose3d);
+  for (const cx of [-0.18, 0.18]) {
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), skinMat);
+    cheek.position.set(cx, 3.25, -0.38);
+    g.add(cheek);
+  }
+
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.75, metalness: 0.08 });
   const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.48, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
-    new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 })
+    new THREE.SphereGeometry(0.49, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    hairMat
   );
   hair.position.y = 3.42;
   g.add(hair);
 
+  // Long flowing 3D hair locks past the shoulders for female residents (Priya, Neha, Meera)
+  if (isFemale) {
+    const backMane = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.92, 6, 12), hairMat);
+    backMane.scale.set(1.12, 1.0, 0.55);
+    backMane.position.set(0, 2.75, 0.28);
+    backMane.castShadow = true;
+    g.add(backMane);
+    for (const sx of [-0.34, 0.34]) {
+      const lock = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.85, 6, 8), hairMat);
+      lock.position.set(sx, 2.8, 0.06);
+      lock.rotation.z = sx < 0 ? 0.12 : -0.12;
+      g.add(lock);
+    }
+  }
+
   // Expressive feathered front-facing face plate for EVERY resident & passenger (zero clipping!)
-  const isFemale = ["Priya", "Neha", "Meera"].includes(nameEn);
   const npcFaceMat = createNpcFaceMaterial(isFemale, !isFemale);
-  const npcFace = new THREE.Mesh(new THREE.CircleGeometry(0.42, 22), npcFaceMat);
-  npcFace.position.set(0, 3.33, -0.48);
+  const npcFace = new THREE.Mesh(new THREE.CircleGeometry(0.4, 22), npcFaceMat);
+  npcFace.position.set(0, 3.33, -0.49);
   npcFace.rotation.y = Math.PI;
   g.add(npcFace);
 
@@ -1492,9 +1558,9 @@ export function buildPlayerCharacter(nameEn, nameHi, shirtHex = 0x06b6d4, pantsH
 export function buildUserAvatar() {
   // Stylized Deepesh avatar matching reference: charcoal-black tailored blazer,
   // open white button-down shirt, dark trousers, crisp white sneakers,
-  // side-parted dark hair, expressive brows, mustache/stubble, and friendly smile.
+  // SSS skin, soft round 3D face, side-parted dark hair, and friendly smile.
   const g = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xc98c62, roughness: 0.6 });
+  const skinMat = createSssSkinMaterial(0xc98c62);
   const suitMat = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.78, metalness: 0.05 });
   const shirtMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
   const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f5, roughness: 0.55 });

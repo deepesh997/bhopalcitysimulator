@@ -156,6 +156,7 @@ export const MAP_POIS = [
   { id: "arera",       cat: "colony",   nameEn: "Arera Colony",             nameHi: "अरेरा कॉलोनी", x: 220, z: 260 },
   { id: "shahpura",    cat: "landmark", nameEn: "Shahpura Lake",            nameHi: "शाहपुरा लेक", x: 220, z: 380 },
   { id: "van_vihar",   cat: "park",     nameEn: "Van Vihar National Park",  nameHi: "वन विहार राष्ट्रीय उद्यान", x: -320, z: 120 },
+  { id: "bhopal_mandir", cat: "temple", nameEn: "Carved Bhopal Mandir",     nameHi: "श्री राम मंदिर • भोपाल", x: 34, z: 30 },
   { id: "poha_stall",  cat: "food",     nameEn: "Poha Jalebi & Chai Stall", nameHi: "पोहा जलेबी और चाय", x: 68,   z: 48 },
   { id: "lake_cafe",   cat: "food",     nameEn: "Lake View Cafe",           nameHi: "लेक व्यू कैफे", x: -68,  z: 52 },
 ];

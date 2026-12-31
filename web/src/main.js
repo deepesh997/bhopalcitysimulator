@@ -17,9 +17,10 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CONFIG, STOPS, loadProfile, saveProfile } from "./config.js?v=big1";
-import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js?v=ma1";
-import { buildBigBhopalExtension } from "./bigBhopalExtension.js?v=big1";
+import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js?v=art1";
+import { buildBigBhopalExtension } from "./bigBhopalExtension.js?v=big2";
 import { buildBhopalStreetEnhancements } from "./bhopalStreetDetail.js?v=ma1";
+import { buildCarvedMandir, buildFloatingLakeFlowers } from "./mandirWaterArt.js?v=art1";
 import { createTextTexture } from "./textures.js";
 import { MultiplayerService } from "./multiplayerService.js?v=motu2";
 import { TimeService } from "./timeService.js";
@@ -260,6 +261,10 @@ scene.add(sun);
 const { lake, waterTex, waterMat, skyDome, sunDisc, lampBulbs, lampLights, lampCones, coneMat, boats, signals, colliders, clouds } = buildWorld(scene);
 buildBigBhopalExtension(scene, colliders);
 const streetEnhancements = buildBhopalStreetEnhancements(scene, colliders);
+const carvedMandir = buildCarvedMandir(34, 42, colliders);
+scene.add(carvedMandir.group);
+const lakeFlowers = buildFloatingLakeFlowers();
+scene.add(lakeFlowers.group);
 // Snapshot Upper Lake / VIP Road + Big Bhopal extension (keeping shared skyDome, sunDisc, lights & clouds visible in both districts!)
 const cloudSet = new Set(clouds || []);
 const vipWorldObjects = scene.children.filter(
@@ -551,8 +556,8 @@ const characterCtrl = new CharacterController(playerMesh);
 const human = characterCtrl; // Keep compatible x/z/heading reference across GPS, minimap & greetings
 characterCtrl.root.visible = false;
 scene.add(characterCtrl.root);
-// Optional: drop a rigged GLB at web/public/assets/characters/hero-character.glb and uncomment to override
-// characterCtrl.tryLoadGlb("./public/assets/characters/hero-character.glb");
+// Load rigged Soldier.glb humanoid character (Idle / Walk / Run skeletal animations)
+characterCtrl.tryLoadGlb("./public/assets/characters/hero-character.glb");
 
 // Mounted rider clone clearly visible riding/driving ALL 6 vehicles!
 const riderMesh = buildUserAvatar();
@@ -571,7 +576,7 @@ if (playerNameInput && profile.playerName) {
 
 const RIDER_MOUNTS = {
   auto:      { x: 0,    y: 0.72, z: 0.1,   scale: 0.8,  grip: [-0.66, 2.22, -0.96] },
-  tirrii:    { x: 0,    y: 0.85, z: -1.55, scale: 0.72, grip: [-0.66, 2.32, -2.28] },
+  tirrii:    { x: 0,    y: 0.72, z: -0.45, scale: 0.86, grip: [-0.68, 2.75, -1.35] },
   scooter:   { x: 0,    y: 0.72, z: 0.42,  scale: 0.88, grip: [-0.66, 2.55, -0.92] },
   bike:      { x: 0,    y: 0.76, z: 0.25,  scale: 0.88, grip: [-0.72, 2.48, -1.05] },
   hatchback: { x: 0.68, y: 0.35, z: 0.05,  scale: 0.56, grip: [-0.36, 1.55, -0.75] }, // Tucked inside roof!
@@ -810,7 +815,7 @@ const seatedPassenger = buildPassengerNpc();
 if (seatedPassenger.children[0]) seatedPassenger.children[0].visible = false; // hide contact shadow
 const PASSENGER_SEATS = {
   auto:      { x: 0.36,  y: 0.65, z: 1.5,   scale: 0.72, rotY: 0 },
-  tirrii:    { x: -0.95, y: 0.86, z: 1.45,  scale: 0.72, rotY: Math.PI / 2 }, // facing sideways on Tirrii bench!
+  tirrii:    { x: 0.55,  y: 0.72, z: 1.85,  scale: 0.82, rotY: 0 },
   scooter:   { x: 0,     y: 0.76, z: 1.15,  scale: 0.78, rotY: 0 },
   bike:      { x: 0,     y: 0.82, z: 1.05,  scale: 0.78, rotY: 0 },
   hatchback: { x: -0.68, y: 0.35, z: 0.05,  scale: 0.56, rotY: 0 },
@@ -1754,6 +1759,9 @@ function animate(now) {
       for (const bm of autoMesh.userData.brakeMats) bm.emissiveIntensity = braking ? 3.2 : 1.0;
     }
     for (const w of (autoMesh.userData.wheels || [])) w.rotation.x -= vehicle.speed * dt * 1.4;
+    if (autoMesh.userData.frontPivot) {
+      autoMesh.userData.frontPivot.rotation.y += (steerDir * 0.42 - autoMesh.userData.frontPivot.rotation.y) * Math.min(1, dt * 10);
+    }
   } else {
     const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight");
     const crouch = keys.has("KeyX") || keys.has("ControlLeft");
@@ -1781,9 +1789,9 @@ function animate(now) {
     if (isSwimming) {
       const bob = Math.sin(elapsedSec * 4.2) * 0.14;
       characterCtrl.root.position.y = -1.05 + bob;
-      playerMesh.rotation.x = dir !== 0 ? 0.52 : 0.12;
+      characterCtrl.activeMesh.rotation.x = dir !== 0 ? 0.52 : 0.12;
       const ud = playerMesh.userData;
-      if (ud.armL && ud.armR) {
+      if (!characterCtrl.usingGlb && ud.armL && ud.armR) {
         const stroke = elapsedSec * (dir !== 0 ? 6.5 : 2.2);
         ud.armL.rotation.x = -1.2 + Math.sin(stroke) * 0.9;
         ud.armR.rotation.x = -1.2 - Math.sin(stroke) * 0.9;
@@ -1794,7 +1802,7 @@ function animate(now) {
       swimRipple.scale.set(rs, rs, 1);
       swimRipple.material.opacity = 0.65 * (1 - ((elapsedSec * 1.4) % 1));
     } else {
-      playerMesh.rotation.x = 0;
+      characterCtrl.activeMesh.rotation.x = 0;
       swimRipple.visible = false;
     }
     jumpQueued = false;
@@ -1861,6 +1869,13 @@ function animate(now) {
 
     checkMissionProgress();
     updateGps();
+
+    if (carvedMandir?.flag) {
+      carvedMandir.flag.rotation.y = Math.sin(elapsedSec * 3.8) * 0.25;
+    }
+    if (lakeFlowers) {
+      lakeFlowers.update(elapsedSec);
+    }
 
     // Natural in-ride chatter from the seated passenger every ~14s!
     if (mission && mission.stage === "dropoff" && now - lastRideChatAt > 14000) {
