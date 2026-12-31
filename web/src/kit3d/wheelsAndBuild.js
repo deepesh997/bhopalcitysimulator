@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { Build } from "./kit.js";
 import { wheelOf } from "./shell.js";
 import { auto, hatch, sedan, suv, thar, police } from "./cars.js";
-import { bus, scooter, tanker } from "./vehicles.js";
+import { bus, scooter, tanker, person } from "./vehicles.js";
 
 function makeWheelMesh(radius, width, style, flipX = false) {
   const b = new Build(1);
@@ -53,6 +53,53 @@ export function buildKitVehicle(id) {
     wheelSpecs = [
       { x: 0, y: 0.225, z: -0.64, r: 0.225, w: 0.11, style: "scoot", flip: false },
       { x: 0, y: 0.225, z: 0.62, r: 0.225, w: 0.12, style: "scoot", flip: false },
+    ];
+  } else if (id === "bike") {
+    // Detailed Indian Sport-Commuter Motorcycle with built-in rider gripping handlebars & helmet
+    const b = new Build(1);
+    const C_RED = "#c81e1e";
+    const C_BLK = "#15171c";
+    const C_CHR = "#cfd4dc";
+    // Frame, engine block & sculpted fuel tank
+    b.rbox("matte", "#24272e", 0.28, 0.38, 0.72, 0.06, 0, 0.48, -0.05);
+    b.cyl("metal", "#7d838d", 0.12, 0.12, 0.32, 0, 0.42, -0.02, 0, 0, Math.PI / 2);
+    b.sph("paint", C_RED, 0.22, 0, 0.78, -0.24, 0.85, 0.72, 1.55);
+    b.rbox("rubber", C_BLK, 0.24, 0.14, 0.66, 0.05, 0, 0.73, 0.28);
+    // Twin front forks, mudguard, round chrome headlamp & meter
+    for (const d of [-1, 1]) {
+      b.tube("metal", C_CHR, [[d * 0.09, 0.29, -0.68], [d * 0.08, 0.84, -0.45]], 0.022, 2, 6, true);
+    }
+    b.geo("paint", new THREE.TorusGeometry(0.3, 0.055, 7, 14, 2.0), C_RED, 0, 0.29, -0.68, 0, Math.PI / 2, 0.35);
+    b.cyl("metal", C_CHR, 0.1, 0.09, 0.12, 0, 0.78, -0.56, Math.PI / 2);
+    b.sph("head", "#fff4dc", 0.085, 0, 0.78, -0.61, 1, 1, 0.45);
+    // Handlebar, grips & mirrors
+    b.tube("rubber", C_BLK, [[-0.36, 0.92, -0.34], [-0.16, 0.9, -0.42], [0.16, 0.9, -0.42], [0.36, 0.92, -0.34]], 0.018, 6, 5);
+    // Chrome exhaust & rear tail lamp
+    b.cyl("metal", C_CHR, 0.05, 0.06, 0.78, 0.18, 0.34, 0.36, Math.PI / 2 - 0.14);
+    b.rbox("tail", "#ff1a14", 0.14, 0.06, 0.04, 0.02, 0, 0.72, 0.64);
+    // Rider gripping the handlebars + helmet
+    person(b, 0, 0.75, 0.2, {
+      shirt: "#1e293b",
+      sit: true,
+      arms: [
+        [[-0.17, 1.24, 0.16], [-0.3, 1.05, -0.05], [-0.33, 0.92, -0.35]],
+        [[0.17, 1.24, 0.16], [0.3, 1.05, -0.05], [0.33, 0.92, -0.35]],
+      ],
+    });
+    for (const d of [-1, 1]) {
+      b.tube("matte", "#0f172a", [[d * 0.11, 0.8, 0.2], [d * 0.16, 0.68, -0.05], [d * 0.14, 0.36, -0.06]], 0.065, 6, 5);
+      b.sph("rubber", C_BLK, 0.055, d * 0.14, 0.32, -0.1, 0.85, 0.6, 1.8);
+    }
+    b.sph("paint", "#f8fafc", 0.155, 0, 1.56, 0.17, 1, 1.05, 1.1);
+    b.box("glass", "#0d141c", 0.2, 0.09, 0.04, 0, 1.54, 0.02);
+
+    body = b.done(new THREE.Group(), true);
+    scale = 1.85;
+    headZ = -0.68;
+    shadow = [1.0, 2.2];
+    wheelSpecs = [
+      { x: 0, y: 0.29, z: -0.68, r: 0.29, w: 0.11, style: "alloy", flip: false },
+      { x: 0, y: 0.29, z: 0.62, r: 0.29, w: 0.13, style: "alloy", flip: false },
     ];
   } else if (id === "hatchback") {
     body = hatch("#e11d48", { driver: "#f8fafc", q: 1 });

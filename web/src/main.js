@@ -32,7 +32,7 @@ import { OpenFreeMapService } from "./openFreeMapService.js?v=osm1";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=big1";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
 import { buildKolarWorld } from "./kolarMap.js";
-import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=drv1";
+import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=bike1";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
 import { CharacterController } from "./CharacterController.js";
 import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=walk1";
@@ -2182,7 +2182,7 @@ function animate(now) {
       const mode = CAMERA_MODES[camModeIdx];
       const sinH = Math.sin(vehicle.heading), cosH = Math.cos(vehicle.heading);
     // Rider visible in CHASE/REAR/ORBIT on vehicles without built-in kit3d driver; hidden in 1st-person & walking mode
-    const hasKitDriver = ["auto", "scooter", "hatchback", "sedan", "suv", "police"].includes(currentVehicleId);
+    const hasKitDriver = ["auto", "scooter", "bike", "hatchback", "sedan", "suv", "police"].includes(currentVehicleId);
     riderMesh.visible = playerMode === "driving" && !hasKitDriver && mode !== "DRIVER" && mode !== "DASH";
     if (riderMesh.visible) {
       riderRocketbox.update(dt, 0, "sit");

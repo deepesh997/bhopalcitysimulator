@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { createTextTexture } from "./textures.js";
 import { loadDracoGlb } from "./assetLoader.js";
 import { buildHeroTirrii } from "./tirriiModel.js?v=tirrii3d3";
-import { buildKitVehicle } from "./kit3d/wheelsAndBuild.js?v=drv1";
+import { buildKitVehicle } from "./kit3d/wheelsAndBuild.js?v=bike1";
 
 const texLoader = new THREE.TextureLoader();
 
@@ -291,7 +291,7 @@ export function getVehicleSpec(id) {
 }
 
 export function buildVehicleMesh(id, autoFactory) {
-  if (["auto", "scooter", "hatchback", "sedan", "suv", "police", "bus", "tanker"].includes(id)) {
+  if (["auto", "scooter", "bike", "hatchback", "sedan", "suv", "police", "bus", "tanker"].includes(id)) {
     return buildKitVehicle(id);
   }
   if (id === "tirrii") return buildHeroTirrii();
