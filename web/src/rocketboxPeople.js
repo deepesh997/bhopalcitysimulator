@@ -62,7 +62,7 @@ function loadPersonAsset(key) {
  * Replaces the procedural capsule body inside `targetGroup` with a rigged Rocketbox GLB human,
  * preserving the ground shadow circle and floating nameplate Sprite.
  */
-export function attachRocketboxHuman(targetGroup, personKey = "arjun", { scale = 1.65, hideShadow = false } = {}) {
+export function attachRocketboxHuman(targetGroup, personKey = "arjun", { scale = 1.65, hideShadow = false, initialClip = "idle" } = {}) {
   const state = {
     ready: false,
     mixer: null,
@@ -108,9 +108,10 @@ export function attachRocketboxHuman(targetGroup, personKey = "arjun", { scale =
         state.actions[name] = action;
       }
 
-      if (state.actions.idle) {
-        state.actions.idle.play();
-        state.current = "idle";
+      const startAction = state.actions[initialClip] || state.actions.idle;
+      if (startAction) {
+        startAction.play();
+        state.current = state.actions[initialClip] ? initialClip : "idle";
       }
       mixer.update(Math.random() * 1.8);
       state.ready = true;
@@ -120,9 +121,15 @@ export function attachRocketboxHuman(targetGroup, personKey = "arjun", { scale =
     });
 
   return {
-    update(dt, speed = 0) {
+    update(dt, speed = 0, forcedClip = null) {
       if (!state.ready || !state.mixer) return;
-      const desired = speed > 6.5 && state.actions.run ? "run" : speed > 0.35 && state.actions.walk ? "walk" : "idle";
+      const desired = forcedClip && state.actions[forcedClip]
+        ? forcedClip
+        : speed > 6.5 && state.actions.run
+          ? "run"
+          : speed > 0.35 && state.actions.walk
+            ? "walk"
+            : "idle";
       if (desired !== state.current && state.actions[desired]) {
         const prev = state.actions[state.current];
         const next = state.actions[desired];

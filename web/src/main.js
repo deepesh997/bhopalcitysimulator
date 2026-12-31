@@ -35,9 +35,12 @@ import { buildKolarWorld } from "./kolarMap.js";
 import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=kit4";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
 import { CharacterController } from "./CharacterController.js";
-import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=ui2";
+import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=kit5";
 import { U as KIT_U, lightSigns as kitLightSigns } from "./kit3d/kit.js";
 import { buildKitStreetLife } from "./kit3d/streetFoodAndHouses.js?v=kit4";
+import { buildKitShopsAndTowers } from "./kit3d/shopsAndTowers.js?v=kit5";
+import { Bits } from "./kit3d/fx.js?v=kit5";
+import { Skids } from "./kit3d/skids.js?v=kit5";
 import { createFireworksSystem, getNewYearCountdownIST, openWhatsAppShare, nativeOrCopyShare, buildBhopalNewYearDecor } from "./newYear2027.js?v=ny2027b";
 
 // --- Services ---
@@ -283,8 +286,11 @@ const { lake, waterTex, waterMat, skyDome, sunDisc, lampBulbs, lampLights, lampC
 buildBigBhopalExtension(scene, colliders);
 const streetEnhancements = buildBhopalStreetEnhancements(scene, colliders);
 buildKitStreetLife(scene);
+buildKitShopsAndTowers(scene);
 buildBhopalNewYearDecor(scene);
 const fireworks2027 = createFireworksSystem(scene);
+const kitBits = new Bits(scene, 420);
+const kitSkids = new Skids(scene, 700);
 const carvedMandir = buildCarvedMandir(34, 42, colliders);
 scene.add(carvedMandir.group);
 const lakeFlowers = buildFloatingLakeFlowers();
@@ -616,8 +622,9 @@ scene.add(characterCtrl.root);
 // Procedural articulated character with photo-matched face & formal attire is used directly
 // (skip 404 probe for optional external hero-character.glb)
 
-// Mounted rider clone clearly visible riding/driving ALL 6 vehicles!
+// Mounted rider clone clearly visible riding/driving ALL vehicles!
 const riderMesh = buildUserAvatar();
+const riderRocketbox = attachRocketboxHuman(riderMesh, "arjun", { scale: 1.48, hideShadow: true, initialClip: "sit" });
 // Hide contact shadow & name tag while seated inside/on a vehicle for crisp look
 if (riderMesh.children[0]) riderMesh.children[0].visible = false;
 const riderSprite = riderMesh.children.find((c) => c.isSprite);
@@ -2102,8 +2109,19 @@ function animate(now) {
 
       const mode = CAMERA_MODES[camModeIdx];
       const sinH = Math.sin(vehicle.heading), cosH = Math.cos(vehicle.heading);
-      // Rider visible in CHASE/REAR/ORBIT on ALL 6 vehicles; hidden in 1st-person DRIVER/DASH & walking mode
+    // Rider visible in CHASE/REAR/ORBIT on ALL vehicles; hidden in 1st-person DRIVER/DASH & walking mode
     riderMesh.visible = playerMode === "driving" && mode !== "DRIVER" && mode !== "DASH";
+    if (riderMesh.visible) {
+      riderRocketbox.update(dt, 0, "sit");
+    }
+    // Tyre smoke & skid marks when braking hard or cornering fast
+    const skidAmt = playerMode === "driving" && ((brake && kmh > 18) || (Math.abs(steerDir) > 0.5 && kmh > 34)) ? 0.75 : 0;
+    kitSkids.mark("rearL", vehicle.x - Math.cos(vehicle.heading) * 1.1, vehicle.z + Math.sin(vehicle.heading) * 1.1, skidAmt);
+    kitSkids.mark("rearR", vehicle.x + Math.cos(vehicle.heading) * 1.1, vehicle.z - Math.sin(vehicle.heading) * 1.1, skidAmt);
+    if (skidAmt > 0.1 && Math.random() < 0.45) {
+      kitBits.puff(vehicle.x + sinH * 1.5, 0.25, vehicle.z + cosH * 1.5, 2, [0.8, 0.82, 0.85], 0.55, 1.4, 0.28, 0.75);
+    }
+    kitBits.update(dt, window.innerHeight);
     if (riderMesh.visible && riderMesh.userData.headGroup) {
       // Natural head turn into corners + subtle breathing nod
       riderMesh.userData.headGroup.rotation.y = steerDir * 0.24;

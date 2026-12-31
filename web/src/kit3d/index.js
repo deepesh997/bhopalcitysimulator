@@ -5,3 +5,6 @@ export * from "./cars.js";
 export * from "./vehicles.js";
 export * from "./wheelsAndBuild.js";
 export * from "./streetFoodAndHouses.js";
+export * from "./shopsAndTowers.js";
+export * from "./fx.js";
+export * from "./skids.js";
