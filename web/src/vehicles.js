@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { createTextTexture } from "./textures.js";
 import { loadDracoGlb } from "./assetLoader.js";
 import { buildHeroTirrii } from "./tirriiModel.js?v=tirrii3d3";
-import { buildKitVehicle } from "./kit3d/wheelsAndBuild.js?v=cam3";
+import { buildKitVehicle } from "./kit3d/wheelsAndBuild.js?v=drv1";
 
 const texLoader = new THREE.TextureLoader();
 

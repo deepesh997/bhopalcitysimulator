@@ -36,7 +36,7 @@ export function buildKitVehicle(id) {
   let shadow = [2.2, 3.8];
 
   if (id === "auto") {
-    body = auto({ body: "#0b7a3c", top: "#f3b50d", pax: false, driver: false, text: true, q: 1 });
+    body = auto({ body: "#0b7a3c", top: "#f3b50d", pax: false, driver: true, text: true, q: 1 });
     scale = 1.85;
     headZ = -1.25;
     shadow = [1.8, 2.7];
@@ -46,7 +46,7 @@ export function buildKitVehicle(id) {
       { x: 0.56, y: 0.21, z: 0.92, r: 0.21, w: 0.15, style: "scoot", flip: false },
     ];
   } else if (id === "scooter") {
-    body = scooter("#e23b3b", null, "#2563eb", false, 1).full;
+    body = scooter("#e23b3b", null, "#2563eb", true, 1).full;
     scale = 1.85;
     headZ = -0.65;
     shadow = [0.95, 1.95];
@@ -55,7 +55,7 @@ export function buildKitVehicle(id) {
       { x: 0, y: 0.225, z: 0.62, r: 0.225, w: 0.12, style: "scoot", flip: false },
     ];
   } else if (id === "hatchback") {
-    body = hatch("#e11d48", { driver: null, q: 1 });
+    body = hatch("#e11d48", { driver: "#f8fafc", q: 1 });
     scale = 1.78;
     headZ = -1.96;
     shadow = [2.1, 3.7];
@@ -66,7 +66,7 @@ export function buildKitVehicle(id) {
       { x: 0.78, y: 0.30, z: 1.23, r: 0.30, w: 0.21, style: "alloy", flip: false },
     ];
   } else if (id === "sedan") {
-    body = sedan("#f8fafc", { driver: null, q: 1 });
+    body = sedan("#f8fafc", { driver: "#1e293b", q: 1 });
     scale = 1.78;
     headZ = -2.22;
     shadow = [2.2, 4.1];
@@ -77,7 +77,7 @@ export function buildKitVehicle(id) {
       { x: 0.80, y: 0.31, z: 1.28, r: 0.31, w: 0.21, style: "alloy", flip: false },
     ];
   } else if (id === "suv") {
-    body = thar("#1e293b", { driver: null, q: 1 });
+    body = thar("#1e293b", { driver: "#f59e0b", q: 1 });
     scale = 1.75;
     headZ = -1.92;
     shadow = [2.2, 3.8];
@@ -88,7 +88,7 @@ export function buildKitVehicle(id) {
       { x: 0.82, y: 0.40, z: 1.21, r: 0.40, w: 0.25, style: "rough", flip: false },
     ];
   } else if (id === "police") {
-    body = police({ driver: false, q: 1 });
+    body = police({ driver: true, q: 1 });
     scale = 1.78;
     headZ = -2.08;
     shadow = [2.2, 3.9];
