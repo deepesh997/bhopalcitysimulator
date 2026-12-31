@@ -21,18 +21,18 @@ import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buil
 import { buildBigBhopalExtension } from "./bigBhopalExtension.js?v=big2";
 import { buildBhopalStreetEnhancements } from "./bhopalStreetDetail.js?v=ma1";
 import { buildCarvedMandir, buildFloatingLakeFlowers } from "./mandirWaterArt.js?v=art1";
-import { buildOsmBhopalCity } from "./osmCityBuilder.js?v=real2";
+import { buildOsmBhopalCity } from "./osmCityBuilder.js?v=radio2";
 import { createTextTexture } from "./textures.js";
 import { MultiplayerService } from "./multiplayerService.js?v=motu2";
 import { TimeService } from "./timeService.js";
 import { WeatherService } from "./weatherService.js";
-import { AudioService } from "./audioService.js?v=desi1";
+import { AudioService } from "./audioService.js?v=radio2";
 import { SpeechService } from "./speechService.js?v=motu2";
 import { OpenFreeMapService } from "./openFreeMapService.js?v=osm1";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=big1";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
 import { buildKolarWorld } from "./kolarMap.js";
-import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=cam1";
+import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=radio2";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
 import { CharacterController } from "./CharacterController.js";
 
