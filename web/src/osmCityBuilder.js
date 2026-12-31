@@ -81,6 +81,8 @@ export async function buildOsmBhopalCity(scene, colliders) {
 
   const cityGroup = new THREE.Group();
   const roadSegments = []; // For real-time road name lookup & NPC/POI snapping
+  const drivablePaths = []; // Real curved OSM road polylines for NPC traffic
+  const osmSignals = [];    // 3-aspect traffic signals at real Bhopal junctions
 
   // 1. Continuous Ground Base Plane (warm earthy Bhopal soil/grass)
   const grassTex = createGrassTexture(80, 80);
@@ -131,6 +133,15 @@ export async function buildOsmBhopalCity(scene, colliders) {
     if (rGeo) roadGeos.push(rGeo);
     const cGeo = buildRibbonGeo(pts, width + 2.4, 0.06);
     if (cGeo) curbGeos.push(cGeo);
+
+    // Save major curved road polylines for strict on-road NPC traffic
+    if ((hw === "primary" || hw === "secondary" || hw === "tertiary" || hw === "residential") && pts.length >= 3) {
+      let pathLen = 0;
+      for (let i = 1; i < pts.length; i++) pathLen += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+      if (pathLen > 75 && Math.hypot(pts[0].x, pts[0].z) < 750) {
+        drivablePaths.push({ pts, width, name: roadName, hw });
+      }
+    }
 
     // Scatter organic reflective puddles along real primary/secondary/tertiary streets
     if ((hw === "primary" || hw === "secondary" || hw === "tertiary") && pts.length > 2) {
@@ -276,11 +287,56 @@ export async function buildOsmBhopalCity(scene, colliders) {
   lakeMesh.position.set(-1480, -0.45, -180);
   cityGroup.add(lakeMesh);
 
+  // 4. Real 3-Aspect Traffic Signals at major OSM road junctions near spawn
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.35 });
+  const housingMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+  const placedSignalPts = [];
+  for (const path of drivablePaths) {
+    if (osmSignals.length >= 8) break;
+    if (path.hw !== "primary" && path.hw !== "secondary" && path.hw !== "tertiary") continue;
+    const jp = path.pts[Math.floor(path.pts.length / 2)];
+    if (placedSignalPts.some((sp) => Math.hypot(sp.x - jp.x, sp.z - jp.z) < 85)) continue;
+    placedSignalPts.push(jp);
+
+    const sg = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 7.6, 8), poleMat);
+    pole.position.y = 3.8;
+    sg.add(pole);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.35, 0.75), housingMat);
+    box.position.y = 6.9;
+    sg.add(box);
+    const rMat = new THREE.MeshBasicMaterial({ color: 0x451212 });
+    const aMat = new THREE.MeshBasicMaterial({ color: 0x453512 });
+    const gMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+    for (const [ly, mat] of [[7.65, rMat], [6.9, aMat], [6.15, gMat]]) {
+      const bulbF = new THREE.Mesh(new THREE.CircleGeometry(0.24, 12), mat);
+      bulbF.position.set(0, ly, 0.39);
+      sg.add(bulbF);
+      const bulbB = new THREE.Mesh(new THREE.CircleGeometry(0.24, 12), mat);
+      bulbB.position.set(0, ly, -0.39);
+      bulbB.rotation.y = Math.PI;
+      sg.add(bulbB);
+    }
+    // Offset pole cleanly onto roadside curb (never in center of lane!)
+    sg.position.set(jp.x + (path.width / 2 + 1.0), 0, jp.z);
+    cityGroup.add(sg);
+    osmSignals.push({ id: `osm_sig_${osmSignals.length}`, x: jp.x, z: jp.z, red: rMat, amber: aMat, green: gMat });
+  }
+
+  // Sort drivablePaths closest to vipSpawn so NPC traffic is immediately visible on real nearby roads
+  drivablePaths.sort((a, b) => {
+    const da = Math.hypot(a.pts[0].x - vipSpawn.x, a.pts[0].z - vipSpawn.z);
+    const db = Math.hypot(b.pts[0].x - vipSpawn.x, b.pts[0].z - vipSpawn.z);
+    return da - db;
+  });
+
   scene.add(cityGroup);
 
   return {
     group: cityGroup,
     vipSpawn,
+    drivablePaths,
+    signals: osmSignals,
     roadCount: roadGeos.length,
     buildingCount: roofGeos.length,
     getRoadNameAt(x, z) {

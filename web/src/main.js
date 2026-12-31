@@ -21,7 +21,7 @@ import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buil
 import { buildBigBhopalExtension } from "./bigBhopalExtension.js?v=big2";
 import { buildBhopalStreetEnhancements } from "./bhopalStreetDetail.js?v=ma1";
 import { buildCarvedMandir, buildFloatingLakeFlowers } from "./mandirWaterArt.js?v=art1";
-import { buildOsmBhopalCity } from "./osmCityBuilder.js?v=osm2";
+import { buildOsmBhopalCity } from "./osmCityBuilder.js?v=osm3";
 import { createTextTexture } from "./textures.js";
 import { MultiplayerService } from "./multiplayerService.js?v=motu2";
 import { TimeService } from "./timeService.js";
@@ -754,52 +754,121 @@ function updateCityPlayers(now, dt) {
 
 // --- NPC Traffic (left-hand lanes, signal-obeying, weather-slowed) ---
 const LOOP_WP = [{ x: -135, z: 18 }, { x: 135, z: 18 }, { x: 135, z: 116 }, { x: -135, z: 116 }];
+const KOLAR_LOOP_WP = [{ x: 6.5, z: -120 }, { x: 6.5, z: 120 }, { x: -6.5, z: 120 }, { x: -6.5, z: -120 }];
 const npcVehicles = [
-  { mesh: buildNpcVehicle("car"),  wp: 0, t: 0.15, speed: 17 },
-  { mesh: buildNpcVehicle("auto"), wp: 1, t: 0.35, speed: 13 },
-  { mesh: buildNpcVehicle("bus"),  wp: 2, t: 0.25, speed: 11 },
-  { mesh: buildNpcVehicle("car"),  wp: 3, t: 0.55, speed: 16 },
-  { mesh: buildNpcVehicle("auto"), wp: 0, t: 0.72, speed: 12 },
+  { mesh: buildNpcVehicle("car"),  wp: 0, t: 0.15, speed: 15, pathIdx: 0, segIdx: 0, dir: 1 },
+  { mesh: buildNpcVehicle("auto"), wp: 1, t: 0.35, speed: 12, pathIdx: 1, segIdx: 0, dir: 1 },
+  { mesh: buildNpcVehicle("bus"),  wp: 2, t: 0.25, speed: 10, pathIdx: 2, segIdx: 0, dir: 1 },
+  { mesh: buildNpcVehicle("car"),  wp: 3, t: 0.55, speed: 14, pathIdx: 3, segIdx: 0, dir: 1 },
+  { mesh: buildNpcVehicle("auto"), wp: 0, t: 0.72, speed: 11, pathIdx: 4, segIdx: 0, dir: 1 },
+  { mesh: buildNpcVehicle("car"),  wp: 1, t: 0.5,  speed: 14, pathIdx: 5, segIdx: 0, dir: 1 },
 ];
 for (const n of npcVehicles) scene.add(n.mesh);
 
 function getSignalPhase(elapsedSec, offset = 0) {
-  const c = (elapsedSec + offset) % 32;
-  return c < 18 ? "green" : c < 21 ? "amber" : "red";
+  const c = (elapsedSec + offset) % 28;
+  return c < 15 ? "green" : c < 18 ? "amber" : "red";
 }
 
 function updateSignalsAndTraffic(elapsedSec, dt, weatherMult) {
+  const activeSignals = activeDistrict === "osm" && osmCity ? osmCity.signals : signals;
   const phaseByStop = {};
-  signals.forEach((sig, i) => {
-    const phase = getSignalPhase(elapsedSec, i * 10);
+  activeSignals.forEach((sig, i) => {
+    const phase = getSignalPhase(elapsedSec, i * 9);
     phaseByStop[sig.id] = phase;
     sig.red.color.setHex(phase === "red" ? 0xef4444 : 0x451212);
     sig.amber.color.setHex(phase === "amber" ? 0xf59e0b : 0x453512);
     sig.green.color.setHex(phase === "green" ? 0x10b981 : 0x123828);
   });
 
-  for (const n of npcVehicles) {
-    const a = LOOP_WP[n.wp];
-    const b = LOOP_WP[(n.wp + 1) % LOOP_WP.length];
-    const segLen = Math.hypot(b.x - a.x, b.z - a.z);
-    const nx = a.x + (b.x - a.x) * n.t;
-    const nz = a.z + (b.z - a.z) * n.t;
+  const useOsm = activeDistrict === "osm" && osmCity && osmCity.drivablePaths.length > 0;
+  const activeLoop = activeDistrict === "kolar" ? KOLAR_LOOP_WP : LOOP_WP;
+
+  for (let ni = 0; ni < npcVehicles.length; ni++) {
+    const n = npcVehicles[ni];
+    let ax, az, bx, bz, laneOffset = 0;
+
+    if (useOsm) {
+      const path = osmCity.drivablePaths[n.pathIdx % osmCity.drivablePaths.length];
+      const pts = path.pts;
+      if (n.segIdx >= pts.length - 1) { n.segIdx = pts.length - 2; n.dir = -1; n.t = 1; }
+      if (n.segIdx < 0) { n.segIdx = 0; n.dir = 1; n.t = 0; }
+      const p0 = n.dir > 0 ? pts[n.segIdx] : pts[n.segIdx + 1];
+      const p1 = n.dir > 0 ? pts[n.segIdx + 1] : pts[n.segIdx];
+      ax = p0.x; az = p0.z; bx = p1.x; bz = p1.z;
+      laneOffset = Math.min(2.6, path.width * 0.22); // Keep strictly inside left-hand asphalt lane!
+    } else {
+      const a = activeLoop[n.wp % activeLoop.length];
+      const b = activeLoop[(n.wp + 1) % activeLoop.length];
+      ax = a.x; az = a.z; bx = b.x; bz = b.z;
+    }
+
+    const dx = bx - ax;
+    const dz = bz - az;
+    const segLen = Math.hypot(dx, dz) || 1;
+    const dirX = dx / segLen;
+    const dirZ = dz / segLen;
+    // Left-hand lane perpendicular offset
+    const perpX = dirZ * laneOffset;
+    const perpZ = -dirX * laneOffset;
+
+    const nx = ax + dx * n.t + perpX;
+    const nz = az + dz * n.t + perpZ;
+
+    // Strict traffic signal compliance (only stop when red/amber signal is AHEAD of vehicle!)
     let blocked = false;
-    for (const sig of signals) {
-      if (phaseByStop[sig.id] === "red" && Math.hypot(nx - sig.x, nz - sig.z) < 22) {
-        blocked = true;
-        break;
+    for (const sig of activeSignals) {
+      const phase = phaseByStop[sig.id];
+      if (phase === "red" || phase === "amber") {
+        const sdx = sig.x - nx;
+        const sdz = sig.z - nz;
+        const sDist = Math.hypot(sdx, sdz);
+        const dotForward = (sdx * dirX + sdz * dirZ) / (sDist || 1);
+        if (sDist < 19 && sDist > 3.5 && dotForward > 0.35) {
+          blocked = true;
+          break;
+        }
       }
     }
-    if (!blocked && Math.hypot(nx - vehicle.x, nz - vehicle.z) < 10) blocked = true;
+
+    // Safe following distance behind player or other NPC vehicles ahead in the lane
+    if (!blocked) {
+      const pdx = vehicle.x - nx, pdz = vehicle.z - nz;
+      const pDist = Math.hypot(pdx, pdz);
+      if (pDist < 11 && (pdx * dirX + pdz * dirZ) / (pDist || 1) > 0.45) blocked = true;
+    }
+    if (!blocked) {
+      for (let oi = 0; oi < npcVehicles.length; oi++) {
+        if (oi === ni) continue;
+        const o = npcVehicles[oi];
+        const odx = o.mesh.position.x - nx, odz = o.mesh.position.z - nz;
+        const oDist = Math.hypot(odx, odz);
+        if (oDist < 11 && (odx * dirX + odz * dirZ) / (oDist || 1) > 0.5) {
+          blocked = true;
+          break;
+        }
+      }
+    }
+
     if (!blocked) {
       n.t += (n.speed * weatherMult * dt) / segLen;
-      if (n.t >= 1) { n.t -= 1; n.wp = (n.wp + 1) % LOOP_WP.length; }
+      if (n.t >= 1) {
+        n.t = 0;
+        if (useOsm) {
+          const path = osmCity.drivablePaths[n.pathIdx % osmCity.drivablePaths.length];
+          n.segIdx += n.dir;
+          if (n.segIdx >= path.pts.length - 1) { n.dir = -1; n.segIdx = path.pts.length - 2; }
+          else if (n.segIdx < 0) { n.dir = 1; n.segIdx = 0; }
+        } else {
+          n.wp = (n.wp + 1) % activeLoop.length;
+        }
+      }
     }
-    const px = a.x + (b.x - a.x) * n.t;
-    const pz = a.z + (b.z - a.z) * n.t;
+
+    const px = ax + dx * n.t + perpX;
+    const pz = az + dz * n.t + perpZ;
     n.mesh.position.set(px, 0.3, pz);
-    n.mesh.rotation.y = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+    n.mesh.rotation.y = Math.atan2(-dx, -dz);
   }
 }
 
