@@ -46,7 +46,7 @@ export function buildKitVehicle(id) {
       { x: 0.56, y: 0.21, z: 0.92, r: 0.21, w: 0.15, style: "scoot", flip: false },
     ];
   } else if (id === "scooter") {
-    body = scooter("#e23b3b", null, "#2563eb", false, 1);
+    body = scooter("#e23b3b", null, "#2563eb", false, 1).full;
     scale = 1.85;
     headZ = -0.65;
     shadow = [0.95, 1.95];
@@ -133,6 +133,10 @@ export function buildKitVehicle(id) {
       { x: -0.80, y: 0.345, z: 1.30, r: 0.345, w: 0.23, style: "alloy", flip: true },
       { x: 0.80, y: 0.345, z: 1.30, r: 0.345, w: 0.23, style: "alloy", flip: false },
     ];
+  }
+
+  if (body && !body.isObject3D && body.full) {
+    body = body.full;
   }
 
   for (const ws of wheelSpecs) {
