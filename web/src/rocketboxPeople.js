@@ -79,9 +79,13 @@ export function attachRocketboxHuman(targetGroup, personKey = "arjun", { scale =
       model.rotation.y = Math.PI;
       model.position.y = 0;
 
-      // Hide procedural capsule meshes inside targetGroup (keep ground shadow & Sprite nameplate)
+      // Hide procedural capsule meshes inside targetGroup (keep ground shadow & resized Sprite nameplate)
       for (const child of targetGroup.children) {
-        if (child.isSprite) continue;
+        if (child.isSprite) {
+          child.position.y = 3.25;
+          child.scale.set(1.25, 0.42, 1);
+          continue;
+        }
         if (child.geometry?.type === "CircleGeometry" && child.position.y < 0.25) {
           if (hideShadow) child.visible = false;
           continue;

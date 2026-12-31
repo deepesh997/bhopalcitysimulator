@@ -35,7 +35,7 @@ import { buildKolarWorld } from "./kolarMap.js";
 import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=kit3";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
 import { CharacterController } from "./CharacterController.js";
-import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=kit2";
+import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=ui2";
 import { U as KIT_U, lightSigns as kitLightSigns } from "./kit3d/kit.js";
 import { buildKitStreetLife } from "./kit3d/streetFoodAndHouses.js?v=kit3";
 
@@ -736,7 +736,7 @@ function updateCityPlayers(now, dt) {
         p.pauseTimer = 1.4 + Math.random() * 2.8;
         if (activeDistrict === "osm" && osmCity) {
           p.targetX = osmCity.vipSpawn.x + (Math.random() - 0.5) * 65;
-          p.targetZ = osmCity.vipSpawn.z + (Math.random() - 0.5) * 65;
+          p.targetZ = osmCity.vipSpawn.z + (i % 2 === 0 ? -11.5 : 11.5) + (Math.random() - 0.5) * 2.5;
         } else {
           const next = p.wps[Math.floor(Math.random() * p.wps.length)];
           p.targetX = next.x;
