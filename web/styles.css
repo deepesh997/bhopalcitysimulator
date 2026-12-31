@@ -396,6 +396,47 @@ html, body, #app {
   margin-top: 2px;
 }
 
+/* Top-Left Radio Mini-Player */
+.radio-mini {
+  top: max(96px, calc(env(safe-area-inset-top) + 86px));
+  left: max(14px, env(safe-area-inset-left));
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 265px;
+}
+.radio-dot {
+  color: #fbbf24;
+  font-size: 16px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.radio-text {
+  min-width: 0;
+  flex: 1;
+}
+.radio-station {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fbbf24;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.radio-title {
+  font-size: 11px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.radio-btns {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
 /* Top-Center GPS */
 #gps-card {
   top: max(14px, env(safe-area-inset-top));
@@ -448,7 +489,7 @@ html, body, #app {
   border-radius: 50%;
   background: #f3e6c8;
   display: block;
-  margin-left: auto;
+  margin: 0 auto;
 }
 
 /* OpenFreeMap (MapLibre GL JS) Circular Minimap & Full-Screen Real Bhopal Map */
@@ -456,7 +497,7 @@ html, body, #app {
   position: relative;
   width: 136px;
   height: 136px;
-  margin-left: auto;
+  margin: 0 auto;
 }
 
 .ofm-minimap {
@@ -1015,13 +1056,21 @@ html, body, #app {
   .meta { font-size: 10.5px; }
 
   #gps-card {
-    top: max(84px, calc(env(safe-area-inset-top) + 74px));
-    min-width: 196px;
-    max-width: 90vw;
+    top: max(124px, calc(env(safe-area-inset-top) + 114px));
+    min-width: 190px;
+    max-width: 92vw;
     padding: 6px 12px;
   }
+  .radio-mini {
+    top: max(70px, calc(env(safe-area-inset-top) + 62px));
+    left: max(10px, env(safe-area-inset-left));
+    max-width: 210px;
+    padding: 4px 8px;
+    gap: 5px;
+  }
+  .radio-title { font-size: 10px; }
   .toast {
-    top: max(142px, calc(env(safe-area-inset-top) + 132px));
+    top: max(178px, calc(env(safe-area-inset-top) + 168px));
     font-size: 12px;
     padding: 8px 14px;
   }
@@ -1032,10 +1081,14 @@ html, body, #app {
     top: max(10px, env(safe-area-inset-top));
     right: max(10px, env(safe-area-inset-right));
     padding: 5px 6px;
+    max-width: 44vw;
   }
-  #minimap { display: block; width: 76px; height: 76px; margin-left: auto; border-radius: 50%; }
-  .mini-actions { flex-wrap: nowrap; gap: 4px; }
-  .btn-mini { padding: 4px 6px; font-size: 10px; min-height: 30px; }
+  .mini-map-stack, .ofm-minimap, #minimap {
+    width: 78px !important;
+    height: 78px !important;
+  }
+  .mini-actions { flex-wrap: wrap; justify-content: flex-end; gap: 3px; }
+  .btn-mini { padding: 3px 5px; font-size: 10px; min-height: 26px; white-space: nowrap; }
 
   #speed-pill {
     bottom: max(164px, calc(env(safe-area-inset-bottom) + 152px));
@@ -1091,9 +1144,19 @@ html, body, #app {
     padding: 4px 6px;
     gap: 3px;
   }
-  #minimap { display: block; width: 76px; height: 76px; margin-left: auto; border-radius: 50%; }
+  .mini-map-stack, .ofm-minimap, #minimap {
+    width: 72px !important;
+    height: 72px !important;
+  }
+  .radio-mini {
+    top: max(62px, calc(env(safe-area-inset-top) + 56px));
+    left: max(10px, env(safe-area-inset-left));
+    max-width: 185px;
+    padding: 3px 7px;
+    gap: 4px;
+  }
   .env-strip { font-size: 9.5px; }
-  .btn-mini { min-height: 24px; padding: 2px 5px; font-size: 9.5px; }
+  .btn-mini { min-height: 24px; padding: 2px 5px; font-size: 9.5px; white-space: nowrap; }
 
   .toast {
     top: max(56px, calc(env(safe-area-inset-top) + 50px));

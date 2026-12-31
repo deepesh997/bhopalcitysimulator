@@ -1,11 +1,9 @@
-// Procedural Web Audio engine:
+// Procedural Web Audio engine + Real Hindi Radio (YouTube IFrame Player API):
 // - Auto-rickshaw / vehicle engine hum
 // - Dual-tone Indian horn
 // - Spatial rainfall ambience
-// - Original royalty-free synthesized Indian Radio ("Bhopal Radio"):
-//   1. Bansuri Lakefront (Raga Bhupali drone + soft flute)
-//   2. Sitar Sunset (plucked sitar shimmer + soft tabla)
-//   3. Auto Lo-Fi Beats (upbeat tabla pulse + warm pad)
+// - Live "Purane Gaane • 90s Hits" (Deluxe Radio style) & "Desi Auto Highway" via YouTube IFrame API
+// - Offline/fallback royalty-free synthesized Indian Radio (Bansuri, Sitar, Retro Synth, Tabla Beats)
 
 const RAGAS = {
   // Raga Bhupali in D4 (293.66 Hz): Sa, Re, Ga, Pa, Dha, Sa'
@@ -18,9 +16,24 @@ const RAGAS = {
   desi: [293.66, 369.99, 440.0, 493.88, 554.37, 587.33, 493.88, 440.0],
 };
 
+// Curated 90s & 2000s Bollywood nostalgic classics (Deluxe Salon Radio vibe)
+const DELUXE_TRACKS = [
+  { id: "_wDJTSfB4bQ", title: "Dil Cheer Ke Dekh • Kumar Sanu" },
+  { id: "4Y9RzwXKEWM", title: "Main Ishq Uska • Alka Yagnik" },
+  { id: "bBjVLCAAM1A", title: "Dekha Hai Pehli Baar • Saajan" },
+  { id: "iCZfjggJg3M", title: "Kyo Kisi Ko • Tere Naam" },
+];
+
+const DESI_TRACKS = [
+  { id: "k4yXQkG2s1E", title: "Kala Chashma • Desi Ride" },
+  { id: "n1a7o44WxNo", title: "Nashe Si Chadh Gayi • Highway" },
+  { id: "v2q94V3S0wE", title: "Bhopal Highway Desi Mix" },
+];
+
 export const MUSIC_MODES = [
-  { id: "desi", label: "Desi Gaane", hi: "देसी गाने" },
-  { id: "vintage", label: "Purane Gaane", hi: "पुराने ज़माने के गाने" },
+  { id: "deluxe", label: "Purane Gaane (90s)", hi: "पुराने गाने (90s Hits)", ytPlaylist: "PLVFLMYM1tErk", ytTracks: DELUXE_TRACKS },
+  { id: "desi", label: "Desi Highway", hi: "देसी हाईवे गाने", ytTracks: DESI_TRACKS },
+  { id: "vintage", label: "Retro Synth", hi: "रेट्रो रेडियो" },
   { id: "bansuri", label: "Bansuri", hi: "बांसुरी" },
   { id: "sitar", label: "Sitar", hi: "सितार" },
   { id: "beats", label: "Tabla Beats", hi: "तबला बीट्स" },
@@ -31,8 +44,8 @@ export class AudioService {
   constructor() {
     this.ctx = null;
     this.muted = false;
-    this.musicModeIdx = 0; // Default: "bansuri"
-    this.musicVolume = 0.28;
+    this.musicModeIdx = 0; // Default: "deluxe" (90s Purane Gaane)
+    this.musicVolume = 0.35;
     this.engineOsc = null;
     this.engineGain = null;
     this.rainGain = null;
@@ -43,11 +56,262 @@ export class AudioService {
     this.musicTimer = null;
     this.step = 0;
     this.initialized = false;
+
+    // YouTube IFrame Player state
+    this.ytPlayer = null;
+    this.ytReady = false;
+    this.ytLoading = false;
+    this.ytFallbackSynth = false;
+    this.ytPaused = false;
+    this.ytTrackIdx = 0;
+    this.ytCurrentTitle = DELUXE_TRACKS[0].title;
+    this.ytErrorCount = 0;
+    this.onTrackChange = null;
+  }
+
+  setOnTrackChange(cb) {
+    this.onTrackChange = cb;
+  }
+
+  _notifyTrack() {
+    if (typeof this.onTrackChange === "function") {
+      this.onTrackChange(this.getTrackInfo());
+    }
+  }
+
+  getTrackInfo() {
+    const mode = this.getMusicMode();
+    const isYtMode = Boolean(mode.ytPlaylist || mode.ytTracks);
+    const isPlaying = mode.id !== "off" && !this.muted && !this.ytPaused;
+    let title = mode.label;
+    if (mode.id === "off") title = "Radio Off";
+    else if (isYtMode && !this.ytFallbackSynth) title = this.ytCurrentTitle || mode.label;
+    return {
+      modeId: mode.id,
+      station: mode.label,
+      stationHi: mode.hi,
+      title,
+      isPlaying,
+      isYouTube: isYtMode && !this.ytFallbackSynth,
+    };
+  }
+
+  _ensureYouTubePlayer() {
+    if (this.ytPlayer || this.ytLoading || typeof window === "undefined" || typeof document === "undefined") return;
+    this.ytLoading = true;
+
+    let host = document.getElementById("yt-radio-host");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "yt-radio-host";
+      host.style.cssText = "position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;";
+      const inner = document.createElement("div");
+      inner.id = "yt-radio-player";
+      host.appendChild(inner);
+      document.body.appendChild(host);
+    }
+
+    const createPlayer = () => {
+      if (!window.YT || !window.YT.Player || this.ytPlayer) return;
+      const mode = this.getMusicMode();
+      try {
+        this.ytPlayer = new window.YT.Player("yt-radio-player", {
+          height: "1",
+          width: "1",
+          playerVars: {
+            autoplay: 0,
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            iv_load_policy: 3,
+            playsinline: 1,
+            rel: 0,
+            origin: window.location.origin,
+          },
+          events: {
+            onReady: () => {
+              this.ytReady = true;
+              this.ytLoading = false;
+              this._applyYtVolume();
+              if (mode.id !== "off" && (mode.ytPlaylist || mode.ytTracks) && !this.ytPaused) {
+                this._loadActiveYtStation();
+              }
+            },
+            onStateChange: (ev) => {
+              if (!window.YT) return;
+              if (ev.data === window.YT.PlayerState.PLAYING) {
+                this.ytErrorCount = 0;
+                this.ytFallbackSynth = false;
+                try {
+                  const data = this.ytPlayer.getVideoData?.();
+                  if (data?.title) {
+                    this.ytCurrentTitle = data.title;
+                  }
+                } catch {}
+                this._syncDroneGain();
+                this._notifyTrack();
+              } else if (ev.data === window.YT.PlayerState.ENDED) {
+                this.nextTrack();
+              }
+            },
+            onError: () => {
+              this.ytErrorCount += 1;
+              const cur = this.getMusicMode();
+              const tracks = cur.ytTracks || DELUXE_TRACKS;
+              if (this.ytErrorCount <= tracks.length) {
+                this.ytTrackIdx = (this.ytTrackIdx + 1) % tracks.length;
+                const next = tracks[this.ytTrackIdx];
+                this.ytCurrentTitle = next.title;
+                try {
+                  this.ytPlayer.loadVideoById(next.id);
+                } catch {
+                  this.ytFallbackSynth = true;
+                }
+              } else {
+                // Offline or blocked embed fallback to built-in Web Audio Indian Radio
+                this.ytFallbackSynth = true;
+                this._syncDroneGain();
+              }
+              this._notifyTrack();
+            },
+          },
+        });
+      } catch {
+        this.ytLoading = false;
+        this.ytFallbackSynth = true;
+      }
+    };
+
+    if (window.YT && window.YT.Player) {
+      createPlayer();
+    } else {
+      const prevReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (typeof prevReady === "function") prevReady();
+        createPlayer();
+      };
+      if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+        const tag = document.createElement("script");
+        tag.src = "https://www.youtube.com/iframe_api";
+        tag.async = true;
+        tag.onerror = () => {
+          this.ytLoading = false;
+          this.ytFallbackSynth = true;
+          this._syncDroneGain();
+          this._notifyTrack();
+        };
+        document.head.appendChild(tag);
+      }
+    }
+  }
+
+  _applyYtVolume() {
+    if (!this.ytReady || !this.ytPlayer) return;
+    try {
+      if (this.muted || this.ytPaused || this.getMusicMode().id === "off") {
+        this.ytPlayer.mute();
+      } else {
+        this.ytPlayer.unMute();
+        this.ytPlayer.setVolume(Math.round(this.musicVolume * 100));
+      }
+    } catch {}
+  }
+
+  _loadActiveYtStation() {
+    const mode = this.getMusicMode();
+    if (!this.ytReady || !this.ytPlayer) return;
+    if (!mode.ytPlaylist && !mode.ytTracks) {
+      try { this.ytPlayer.pauseVideo(); } catch {}
+      return;
+    }
+    this.ytErrorCount = 0;
+    this.ytFallbackSynth = false;
+    this._applyYtVolume();
+    try {
+      if (mode.ytPlaylist) {
+        this.ytCurrentTitle = (mode.ytTracks && mode.ytTracks[0]?.title) || mode.label;
+        this.ytPlayer.loadPlaylist({
+          list: mode.ytPlaylist,
+          listType: "playlist",
+          index: 21, // Classic 90s hits start index (like Deluxe Radio)
+        });
+      } else if (mode.ytTracks?.length) {
+        const tr = mode.ytTracks[this.ytTrackIdx % mode.ytTracks.length];
+        this.ytCurrentTitle = tr.title;
+        this.ytPlayer.loadVideoById(tr.id);
+      }
+    } catch {
+      this.ytFallbackSynth = true;
+    }
+    this._syncDroneGain();
+    this._notifyTrack();
+  }
+
+  nextTrack() {
+    this.unlock();
+    const mode = this.getMusicMode();
+    if (mode.ytPlaylist || mode.ytTracks) {
+      this.ytPaused = false;
+      if (this.ytReady && this.ytPlayer && !this.ytFallbackSynth) {
+        try {
+          if (mode.ytPlaylist) {
+            this.ytPlayer.nextVideo();
+          } else if (mode.ytTracks?.length) {
+            this.ytTrackIdx = (this.ytTrackIdx + 1) % mode.ytTracks.length;
+            const tr = mode.ytTracks[this.ytTrackIdx];
+            this.ytCurrentTitle = tr.title;
+            this.ytPlayer.loadVideoById(tr.id);
+          }
+        } catch {
+          this.ytFallbackSynth = true;
+        }
+      } else {
+        this.cycleMusic();
+      }
+    } else {
+      this.cycleMusic();
+    }
+    this._notifyTrack();
+    return this.getTrackInfo();
+  }
+
+  togglePlayPause() {
+    this.unlock();
+    const mode = this.getMusicMode();
+    if (mode.id === "off") {
+      this.musicModeIdx = 0;
+      this.ytPaused = false;
+      this._loadActiveYtStation();
+      this._syncDroneGain();
+      this._notifyTrack();
+      return this.getTrackInfo();
+    }
+    this.ytPaused = !this.ytPaused;
+    if (this.ytReady && this.ytPlayer && (mode.ytPlaylist || mode.ytTracks)) {
+      try {
+        if (this.ytPaused) this.ytPlayer.pauseVideo();
+        else {
+          this._applyYtVolume();
+          this.ytPlayer.playVideo();
+        }
+      } catch {}
+    }
+    this._syncDroneGain();
+    this._notifyTrack();
+    return this.getTrackInfo();
   }
 
   unlock() {
+    this._ensureYouTubePlayer();
     if (this.initialized) {
       if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      const mode = this.getMusicMode();
+      if (this.ytReady && this.ytPlayer && (mode.ytPlaylist || mode.ytTracks) && !this.ytPaused && !this.muted) {
+        try {
+          this._applyYtVolume();
+          this.ytPlayer.playVideo();
+        } catch {}
+      }
       return;
     }
     try {
@@ -92,7 +356,7 @@ export class AudioService {
       this.musicBus.connect(this.ctx.destination);
 
       this.droneGain = this.ctx.createGain();
-      this.droneGain.gain.value = 0.08;
+      this.droneGain.gain.value = 0;
       const droneFilter = this.ctx.createBiquadFilter();
       droneFilter.type = "lowpass";
       droneFilter.frequency.value = 340;
@@ -112,7 +376,9 @@ export class AudioService {
       this.droneOsc2.start();
 
       this.initialized = true;
+      this._syncDroneGain();
       this._startSequencer();
+      this._notifyTrack();
     } catch {
       // Web Audio unavailable
     }
@@ -124,9 +390,17 @@ export class AudioService {
 
   cycleMusic() {
     this.unlock();
+    this.ytPaused = false;
     this.musicModeIdx = (this.musicModeIdx + 1) % MUSIC_MODES.length;
+    const mode = this.getMusicMode();
+    if (mode.ytPlaylist || mode.ytTracks) {
+      this._loadActiveYtStation();
+    } else if (this.ytReady && this.ytPlayer) {
+      try { this.ytPlayer.pauseVideo(); } catch {}
+    }
     this._syncDroneGain();
-    return this.getMusicMode();
+    this._notifyTrack();
+    return mode;
   }
 
   setMusicVolume(vol) {
@@ -134,10 +408,13 @@ export class AudioService {
     if (this.musicBus && this.ctx && !this.muted) {
       this.musicBus.gain.setTargetAtTime(this.musicVolume, this.ctx.currentTime, 0.08);
     }
+    this._applyYtVolume();
   }
 
   setMuted(muted) {
     this.muted = muted;
+    this._applyYtVolume();
+    this._notifyTrack();
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     if (this.engineGain && this.muted) this.engineGain.gain.setTargetAtTime(0, now, 0.05);
@@ -147,8 +424,9 @@ export class AudioService {
 
   _syncDroneGain() {
     if (!this.droneGain || !this.ctx) return;
-    const mode = this.getMusicMode().id;
-    const target = mode === "off" ? 0 : mode === "beats" ? 0.05 : 0.09;
+    const mode = this.getMusicMode();
+    const isYtPlaying = (mode.ytPlaylist || mode.ytTracks) && !this.ytFallbackSynth;
+    const target = mode.id === "off" || this.ytPaused || isYtPlaying ? 0 : mode.id === "beats" ? 0.05 : 0.08;
     this.droneGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.3);
   }
 
@@ -339,9 +617,11 @@ export class AudioService {
     ];
 
     this.musicTimer = setInterval(() => {
-      if (!this.ctx || this.ctx.state !== "running" || this.muted) return;
-      const mode = this.getMusicMode().id;
+      if (!this.ctx || this.ctx.state !== "running" || this.muted || this.ytPaused) return;
+      const activeMode = this.getMusicMode();
+      const mode = activeMode.id;
       if (mode === "off") return;
+      if ((activeMode.ytPlaylist || activeMode.ytTracks) && !this.ytFallbackSynth) return;
 
       const s = this.step++;
       if (mode === "desi") {
@@ -353,7 +633,7 @@ export class AudioService {
         if (s % 4 === 0) {
           this._playHarmoniumChord([146.83, 220.0, 293.66], 0.9, 0.036);
         }
-      } else if (mode === "vintage") {
+      } else if (mode === "vintage" || mode === "deluxe") {
         // Classic 1960s-70s Bollywood radio feel: harmonium chord + warm mandolin/strings + soft dholak
         if (s % 4 === 0) {
           this._playHarmoniumChord(vintageChords[(s / 4) % vintageChords.length], 1.75, 0.045);

@@ -108,6 +108,12 @@ const districtOsmBtn = $("district-osm-btn");
 const districtVipBtn = $("district-vip-btn");
 const districtKolarBtn = $("district-kolar-btn");
 const musicBtn = $("music-btn");
+const radioMini = $("radio-mini");
+const radioStationEl = $("radio-station");
+const radioTitleEl = $("radio-title");
+const radioPlayBtn = $("radio-play-btn");
+const radioNextBtn = $("radio-next-btn");
+const radioStationBtn = $("radio-station-btn");
 const rotateBtn = $("rotate-btn");
 const musicVol = $("music-vol");
 const timeBtn = $("time-btn");
@@ -591,7 +597,8 @@ const human = characterCtrl; // Keep compatible x/z/heading reference across GPS
 characterCtrl.root.visible = false;
 scene.add(characterCtrl.root);
 // Load rigged Soldier.glb humanoid character (Idle / Walk / Run skeletal animations)
-characterCtrl.tryLoadGlb("./public/assets/characters/hero-character.glb");
+// Procedural articulated character with photo-matched face & formal attire is used directly
+// (skip 404 probe for optional external hero-character.glb)
 
 // Mounted rider clone clearly visible riding/driving ALL 6 vehicles!
 const riderMesh = buildUserAvatar();
@@ -1161,7 +1168,8 @@ function applyEnvironment() {
   scene.environmentIntensity = t.isNight ? 0.25 : 0.55;
 
   istClock.textContent = `${t.istLabel} IST`;
-  weatherBadge.textContent = `${w.icon} ${w.tempC}°C ${w.source}`;
+  const wIcon = t.isNight && w.icon === "☀️" ? "🌙" : w.icon;
+  weatherBadge.textContent = `${wIcon} ${w.tempC}°C ${w.source}`;
   const ageSuffix = w.ageLabel ? ` (${w.ageLabel})` : "";
   weatherDetail.textContent = `Source: ${w.source}${ageSuffix} • ${w.label} • Humidity ${w.humidity}% • Wind ${w.windSpeedKmh} km/h`;
   timeBtn.textContent = t.mode.toUpperCase();
@@ -1636,13 +1644,24 @@ function startGame() {
     screen.orientation.lock("landscape").catch(() => {});
   }
   startOverlay.classList.add("hidden");
-  for (const el of [walletCard, gpsCard, minimapWrap, jobBar, speedPill]) el.classList.remove("hidden");
+  for (const el of [walletCard, radioMini, gpsCard, minimapWrap, jobBar, speedPill]) el.classList.remove("hidden");
   openFreeMap.initMiniMap(ofmMiniEl, minimap);
   syncTouchVisibility();
   updateProfileUI();
   updateJobUI();
   updateModeUI();
   applyEnvironment();
+  // Snap chase camera immediately behind vehicle so Play Now never starts off-center
+  {
+    const sinH = Math.sin(vehicle.heading), cosH = Math.cos(vehicle.heading);
+    const pZoom = camera.aspect < 1 ? 1.45 : 1.0;
+    camera.position.set(
+      vehicle.x + sinH * currentSpec.camBack * pZoom,
+      currentSpec.camHeight * (camera.aspect < 1 ? 1.15 : 1.0),
+      vehicle.z + cosH * currentSpec.camBack * pZoom
+    );
+    camera.lookAt(vehicle.x - sinH * 11, 1.15, vehicle.z - cosH * 11);
+  }
   const mMode = audioService.getMusicMode();
   musicBtn.textContent = mMode.id === "off" ? "🔇" : "♪";
   showToast("info", `Welcome ${enteredName}! Bhopal Radio: ${mMode.label}`, `स्वागत है ${enteredName}! भोपाल रेडियो शुरू!`);
@@ -1659,9 +1678,32 @@ playerNameInput?.addEventListener("keydown", (e) => {
   }
 });
 
+function syncRadioUI(info) {
+  const tr = info || audioService.getTrackInfo();
+  if (radioStationEl) radioStationEl.textContent = tr.station;
+  if (radioTitleEl) radioTitleEl.textContent = tr.title;
+  if (radioPlayBtn) radioPlayBtn.textContent = tr.isPlaying ? "⏸" : "▶";
+  musicBtn.textContent = tr.modeId === "off" || !tr.isPlaying ? "🔇" : "♪";
+}
+audioService.setOnTrackChange(syncRadioUI);
+
 musicBtn.addEventListener("click", () => {
   const m = audioService.cycleMusic();
-  musicBtn.textContent = m.id === "off" ? "🔇" : "♪";
+  syncRadioUI();
+  showToast("info", `Radio: ${m.label}`, `रेडियो: ${m.hi}`);
+});
+radioPlayBtn?.addEventListener("click", () => {
+  const tr = audioService.togglePlayPause();
+  syncRadioUI(tr);
+});
+radioNextBtn?.addEventListener("click", () => {
+  const tr = audioService.nextTrack();
+  syncRadioUI(tr);
+  showToast("info", `Now Playing: ${tr.title}`, `अब बज रहा है: ${tr.title}`);
+});
+radioStationBtn?.addEventListener("click", () => {
+  const m = audioService.cycleMusic();
+  syncRadioUI();
   showToast("info", `Radio: ${m.label}`, `रेडियो: ${m.hi}`);
 });
 
@@ -1788,13 +1830,12 @@ function animate(now) {
   const elapsedSec = now / 1000;
   prevTime = now;
 
-  // Real FPS, Draw Calls & Triangle telemetry
+  // Real FPS telemetry
   fpsFrames += 1;
   fpsAcc += dt;
-  if (fpsAcc >= 1.0 && perfDetail) {
-    const fps = Math.round(fpsFrames / fpsAcc);
-    const info = renderer.info.render;
-    perfDetail.textContent = `Perf: ${fps} FPS • ${info.calls} draw calls • ${Math.round(info.triangles / 1000)}k tris`;
+  const shouldUpdatePerf = fpsAcc >= 1.0 && perfDetail;
+  const perfFps = shouldUpdatePerf ? Math.round(fpsFrames / fpsAcc) : 0;
+  if (shouldUpdatePerf) {
     fpsFrames = 0;
     fpsAcc = 0;
   }
@@ -1994,23 +2035,28 @@ function animate(now) {
       riderMesh.userData.headGroup.rotation.x = Math.sin(elapsedSec * 1.6) * 0.025;
     }
       if (mode === "DRIVER") {
-        // Unobstructed driver eye-level POV looking clearly down VIP Road above scaled dash/meter & handlebar!
-        const forward = currentSpec.id === "auto" ? 0.55 : currentSpec.driverZ;
+        // Unobstructed driver eye-level POV looking clearly down VIP Road with zero canopy/roof bar clipping
+        const forward = currentSpec.driverZ;
         camera.position.set(vehicle.x - sinH * forward, currentSpec.driverY, vehicle.z - cosH * forward);
-        camera.lookAt(vehicle.x - sinH * 28, currentSpec.driverY - 0.95, vehicle.z - cosH * 28);
+        camera.lookAt(vehicle.x - sinH * 28, currentSpec.driverY - 0.85, vehicle.z - cosH * 28);
       } else if (mode === "DASH") {
-        camera.position.set(vehicle.x - sinH * 0.2, currentSpec.driverY - 0.25, vehicle.z - cosH * 0.2);
-        camera.lookAt(vehicle.x - sinH * 26, 2.0, vehicle.z - cosH * 26);
+        camera.position.set(vehicle.x - sinH * (currentSpec.driverZ - 0.25), currentSpec.driverY - 0.2, vehicle.z - cosH * (currentSpec.driverZ - 0.25));
+        camera.lookAt(vehicle.x - sinH * 26, 1.85, vehicle.z - cosH * 26);
       } else if (mode === "REAR") {
         camera.position.set(vehicle.x - sinH * (currentSpec.camBack * 0.8), currentSpec.camHeight * 0.72, vehicle.z - cosH * (currentSpec.camBack * 0.8));
-        camera.lookAt(vehicle.x + sinH * 10, 2.2, vehicle.z + cosH * 10);
+        camera.lookAt(vehicle.x + sinH * 10, 2.0, vehicle.z + cosH * 10);
       } else if (mode === "ORBIT") {
         const ot = now * 0.0005;
         camera.position.set(vehicle.x + Math.cos(ot) * (currentSpec.camBack + 4), currentSpec.camHeight + 1.2, vehicle.z + Math.sin(ot) * (currentSpec.camBack + 4));
-        camera.lookAt(vehicle.x, 2.0, vehicle.z);
+        camera.lookAt(vehicle.x, 1.8, vehicle.z);
       } else {
-        camera.position.lerp(new THREE.Vector3(vehicle.x + sinH * currentSpec.camBack, currentSpec.camHeight, vehicle.z + cosH * currentSpec.camBack), 1 - Math.pow(0.015, dt));
-        camera.lookAt(vehicle.x - sinH * 11, 2.35, vehicle.z - cosH * 11);
+        const pZoom = camera.aspect < 1 ? 1.45 : 1.0;
+        const hZoom = camera.aspect < 1 ? 1.15 : 1.0;
+        camera.position.lerp(
+          new THREE.Vector3(vehicle.x + sinH * currentSpec.camBack * pZoom, currentSpec.camHeight * hZoom, vehicle.z + cosH * currentSpec.camBack * pZoom),
+          1 - Math.pow(0.015, dt)
+        );
+        camera.lookAt(vehicle.x - sinH * 11, 1.15, vehicle.z - cosH * 11);
       }
       // Subtle speed-based FOV boost
       const targetFov = 58 + Math.min(8, kmh * 0.14);
@@ -2100,6 +2146,10 @@ function animate(now) {
     composer.render();
   } else {
     renderer.render(scene, camera);
+  }
+  if (shouldUpdatePerf && perfDetail) {
+    const info = renderer.info.render;
+    perfDetail.textContent = `Perf: ${perfFps} FPS • ${info.calls} draw calls • ${Math.round(info.triangles / 1000)}k tris`;
   }
 }
 

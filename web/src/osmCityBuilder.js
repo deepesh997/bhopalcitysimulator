@@ -191,7 +191,7 @@ export async function buildOsmBhopalCity(scene, colliders) {
     const asphaltTex = createAsphaltTexture(1, 1);
     const roadMesh = new THREE.Mesh(
       mergeGeometries(roadGeos, false),
-      new THREE.MeshStandardMaterial({ map: asphaltTex, color: 0x4b5159, roughness: 0.84, metalness: 0.08, side: THREE.DoubleSide })
+      new THREE.MeshStandardMaterial({ map: asphaltTex, color: 0x6b7280, roughness: 0.84, metalness: 0.06, side: THREE.DoubleSide })
     );
     roadMesh.receiveShadow = true;
     cityGroup.add(roadMesh);
