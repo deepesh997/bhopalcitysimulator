@@ -1598,7 +1598,7 @@ function syncTouchVisibility() {
     window.innerWidth <= 920 ||
     window.innerHeight <= 520;
   touchControls.classList.toggle("hidden", !isMobile);
-  const useWheel = playerMode === "driving" && WHEEL_VEHICLES.has(currentVehicleId);
+  const useWheel = false; // Always use Left/Right buttons (◀ ▶) on mobile instead of steering wheel
   touchControls.classList.toggle("wheel-active", useWheel);
   if (!useWheel) {
     wheelActiveDrag = false;
