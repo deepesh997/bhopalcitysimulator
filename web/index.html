@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230f172a' stroke='%23f59e0b' stroke-width='4'/%3E%3Ctext x='32' y='42' font-size='32' text-anchor='middle'%3E%F0%9F%9B%BA%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=ui2" />
+  <link rel="stylesheet" href="./styles.css?v=ny2027" />
   <script type="importmap">
     {
       "imports": {
@@ -174,6 +174,7 @@
         <button id="cam-btn" class="btn-secondary" title="Camera Mode (C)">Cam<br/><span>Chase</span></button>
         <button id="mode-btn" class="btn-secondary">Exit<br/><span>उतरें</span></button>
         <button id="horn-btn" class="btn-secondary">Horn<br/><span>हॉर्न</span></button>
+        <button id="ny-btn" class="btn-secondary ny-pill-btn" title="Happy New Year 2027 Wish & Share">🎆 2027<br/><span>शेयर करें</span></button>
         <button id="job-btn" class="btn-primary btn-sm">Start Fare<br/><span>सवारी लें</span></button>
       </div>
     </div>
@@ -285,6 +286,25 @@
       </div>
     </div>
 
+    <!-- Happy New Year 2027 Publicity & Share Modal -->
+    <div id="ny-modal" class="overlay hidden">
+      <div class="modal-card ny-modal-card">
+        <div class="modal-head">
+          <h2 id="ny-modal-title">🎆 Happy New Year 2027 • नया साल मुबारक</h2>
+          <button id="ny-close-btn" class="btn-mini close-x">✕</button>
+        </div>
+        <div class="ny-countdown-badge" id="ny-countdown">🎆 2027 in 00:55:00</div>
+        <p id="ny-preview-text" class="ny-preview-text">
+          Riding through Bhopal's Upper Lake &amp; VIP Road! Share your 2027 ride wish with friends &amp; family on WhatsApp.
+        </p>
+        <div class="ny-share-actions">
+          <button id="ny-whatsapp-btn" class="btn-primary ny-wa-btn">📲 Share on WhatsApp • व्हाट्सएप</button>
+          <button id="ny-copy-btn" class="btn-secondary">🔗 Copy / Share Link</button>
+          <button id="ny-fw-btn" class="btn-secondary">🎇 Fireworks: ON</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Settings Modal -->
     <div id="settings-modal" class="modal hidden">
       <div class="modal-card settings-card">
@@ -317,6 +337,6 @@
     <div class="footer-attrib">Map data © OpenStreetMap contributors (ODbL 1.0) • Weather: Open-Meteo</div>
   </div>
 
-  <script type="module" src="./src/main.js?v=kit4"></script>
+  <script type="module" src="./src/main.js?v=ny2027"></script>
 </body>
 </html>

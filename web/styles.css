@@ -1047,6 +1047,41 @@ html, body, #app {
 .touch-btn.brake { background: rgba(239, 68, 68, 0.68); }
 .touch-btn:active { transform: scale(0.93); }
 
+.ny-pill-btn {
+  border-color: rgba(251, 191, 36, 0.55) !important;
+  color: #fde68a !important;
+}
+.ny-modal-card {
+  max-width: 440px;
+  text-align: center;
+}
+.ny-countdown-badge {
+  display: inline-block;
+  margin: 8px auto 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(244, 63, 94, 0.25));
+  border: 1px solid rgba(251, 191, 36, 0.6);
+  color: #fef08a;
+  font-weight: 800;
+  font-size: 14px;
+}
+.ny-preview-text {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 0 0 14px;
+}
+.ny-share-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ny-wa-btn {
+  background: linear-gradient(135deg, #16a34a, #15803d) !important;
+  color: #ffffff !important;
+}
+
 .footer-attrib {
   position: fixed;
   right: 10px;
@@ -1139,7 +1174,42 @@ html, body, #app {
     padding: 0 max(12px, env(safe-area-inset-left));
   }
   .touch-btn { width: 58px; height: 58px; font-size: 20px; }
-  .footer-attrib { display: none; }
+  .ny-pill-btn {
+  border-color: rgba(251, 191, 36, 0.55) !important;
+  color: #fde68a !important;
+}
+.ny-modal-card {
+  max-width: 440px;
+  text-align: center;
+}
+.ny-countdown-badge {
+  display: inline-block;
+  margin: 8px auto 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(244, 63, 94, 0.25));
+  border: 1px solid rgba(251, 191, 36, 0.6);
+  color: #fef08a;
+  font-weight: 800;
+  font-size: 14px;
+}
+.ny-preview-text {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 0 0 14px;
+}
+.ny-share-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ny-wa-btn {
+  background: linear-gradient(135deg, #16a34a, #15803d) !important;
+  color: #ffffff !important;
+}
+
+.footer-attrib { display: none; }
 }
 
 @media (max-height: 520px) and (orientation: landscape) {
@@ -1226,5 +1296,40 @@ html, body, #app {
   }
   #speed-val { font-size: 16px; }
   .status-dots { font-size: 9px; margin-top: 3px; }
-  .footer-attrib { display: none; }
+  .ny-pill-btn {
+  border-color: rgba(251, 191, 36, 0.55) !important;
+  color: #fde68a !important;
+}
+.ny-modal-card {
+  max-width: 440px;
+  text-align: center;
+}
+.ny-countdown-badge {
+  display: inline-block;
+  margin: 8px auto 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(244, 63, 94, 0.25));
+  border: 1px solid rgba(251, 191, 36, 0.6);
+  color: #fef08a;
+  font-weight: 800;
+  font-size: 14px;
+}
+.ny-preview-text {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 0 0 14px;
+}
+.ny-share-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ny-wa-btn {
+  background: linear-gradient(135deg, #16a34a, #15803d) !important;
+  color: #ffffff !important;
+}
+
+.footer-attrib { display: none; }
 }

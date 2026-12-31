@@ -38,6 +38,7 @@ import { CharacterController } from "./CharacterController.js";
 import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=ui2";
 import { U as KIT_U, lightSigns as kitLightSigns } from "./kit3d/kit.js";
 import { buildKitStreetLife } from "./kit3d/streetFoodAndHouses.js?v=kit4";
+import { createFireworksSystem, getNewYearCountdownIST, openWhatsAppShare, nativeOrCopyShare } from "./newYear2027.js?v=ny2027";
 
 // --- Services ---
 const profile = loadProfile();
@@ -123,6 +124,14 @@ const timeBtn = $("time-btn");
 const weatherBtn = $("weather-btn");
 const langBtn = $("lang-btn");
 const settingsBtn = $("settings-btn");
+const nyBtn = $("ny-btn");
+const nyModal = $("ny-modal");
+const nyCloseBtn = $("ny-close-btn");
+const nyCountdownEl = $("ny-countdown");
+const nyPreviewText = $("ny-preview-text");
+const nyWhatsappBtn = $("ny-whatsapp-btn");
+const nyCopyBtn = $("ny-copy-btn");
+const nyFwBtn = $("ny-fw-btn");
 const toastEl = $("toast");
 const jobBar = $("job-bar");
 const jobText = $("job-text");
@@ -274,6 +283,7 @@ const { lake, waterTex, waterMat, skyDome, sunDisc, lampBulbs, lampLights, lampC
 buildBigBhopalExtension(scene, colliders);
 const streetEnhancements = buildBhopalStreetEnhancements(scene, colliders);
 buildKitStreetLife(scene);
+const fireworks2027 = createFireworksSystem(scene);
 const carvedMandir = buildCarvedMandir(34, 42, colliders);
 scene.add(carvedMandir.group);
 const lakeFlowers = buildFloatingLakeFlowers();
@@ -1779,6 +1789,35 @@ mapBtn.addEventListener("click", toggleMapModal);
 mapCloseBtn.addEventListener("click", () => mapModal.classList.add("hidden"));
 mapSearch.addEventListener("input", () => renderPoiList(mapSearch.value));
 settingsBtn.addEventListener("click", () => settingsModal.classList.toggle("hidden"));
+
+function openNewYearModal() {
+  if (!nyModal) return;
+  const cd = getNewYearCountdownIST();
+  if (nyCountdownEl) nyCountdownEl.textContent = cd.label;
+  if (nyPreviewText) {
+    nyPreviewText.textContent = `Happy New Year 2027 from ${profile.playerName || "Deepesh"}! Riding through Bhopal's Upper Lake & VIP Road (${profile.rides} rides • ₹${profile.cash}). Share your wish on WhatsApp!`;
+  }
+  nyModal.classList.remove("hidden");
+  fireworks2027.triggerBurst(vehicle.x, vehicle.z);
+}
+nyBtn?.addEventListener("click", openNewYearModal);
+nyCloseBtn?.addEventListener("click", () => nyModal?.classList.add("hidden"));
+nyWhatsappBtn?.addEventListener("click", () => {
+  openWhatsAppShare(profile.playerName, profile.rides, profile.cash);
+  showToast("success", "Opening WhatsApp to share your 2027 Bhopal wish!", "व्हाट्सएप पर 2027 की शुभकामनाएं भेजें!");
+});
+nyCopyBtn?.addEventListener("click", async () => {
+  const res = await nativeOrCopyShare(profile.playerName, profile.rides, profile.cash);
+  if (res === "shared" || res === "copied") {
+    showToast("success", "2027 Wish link copied / shared!", "2027 शुभकामना लिंक कॉपी हो गया!");
+  }
+});
+nyFwBtn?.addEventListener("click", () => {
+  const next = !fireworks2027.isEnabled();
+  fireworks2027.setEnabled(next);
+  if (nyFwBtn) nyFwBtn.textContent = next ? "🎇 Fireworks: ON" : "🎇 Fireworks: OFF";
+  if (next) fireworks2027.triggerBurst(vehicle.x, vehicle.z);
+});
 settingsCloseBtn.addEventListener("click", () => settingsModal.classList.add("hidden"));
 resetBtn.addEventListener("click", () => { resetVehicle(); settingsModal.classList.add("hidden"); });
 
@@ -1857,6 +1896,15 @@ function animate(now) {
   const wet = weatherService.stepWetness(dt);
   const wState = weatherService.getEffectiveState();
   if (envTick > 1.0) { envTick = 0; applyEnvironment(); }
+
+  // Update Upper Lake 2027 New Year Fireworks & Countdown
+  const tNow = timeService.getState();
+  const fwAnchorX = started ? (playerMode === "driving" ? vehicle.x : human.x) : 0;
+  const fwAnchorZ = started ? (playerMode === "driving" ? vehicle.z : human.z) : 0;
+  fireworks2027.update(dt, tNow.isNight, fwAnchorX, fwAnchorZ);
+  if (nyCountdownEl && !nyModal?.classList.contains("hidden")) {
+    nyCountdownEl.textContent = getNewYearCountdownIST().label;
+  }
 
   // Water shader time, ripples, drifting clouds & bobbing boats
   KIT_U.uT.value = elapsedSec;
@@ -2063,16 +2111,22 @@ function animate(now) {
         camera.position.set(vehicle.x + Math.cos(ot) * (currentSpec.camBack + 4), currentSpec.camHeight + 1.2, vehicle.z + Math.sin(ot) * (currentSpec.camBack + 4));
         camera.lookAt(vehicle.x, 1.8, vehicle.z);
       } else {
-        const pZoom = camera.aspect < 1 ? 1.45 : 1.0;
-        const hZoom = camera.aspect < 1 ? 1.15 : 1.0;
+        const pZoom = camera.aspect < 1 ? 1.38 : 1.0;
+        const hZoom = camera.aspect < 1 ? 1.12 : 1.0;
+        // Pull camera slightly closer at speed so moving vehicles NEVER look small
+        const speedClose = 1 - Math.min(0.14, kmh * 0.0022);
         camera.position.lerp(
-          new THREE.Vector3(vehicle.x + sinH * currentSpec.camBack * pZoom, currentSpec.camHeight * hZoom, vehicle.z + cosH * currentSpec.camBack * pZoom),
+          new THREE.Vector3(
+            vehicle.x + sinH * currentSpec.camBack * pZoom * speedClose,
+            currentSpec.camHeight * hZoom,
+            vehicle.z + cosH * currentSpec.camBack * pZoom * speedClose
+          ),
           1 - Math.pow(0.015, dt)
         );
         camera.lookAt(vehicle.x - sinH * 11, 1.15, vehicle.z - cosH * 11);
       }
-      // Subtle speed-based FOV boost
-      const targetFov = 58 + Math.min(8, kmh * 0.14);
+      // Keep FOV tight so vehicle stays large & commanding even at top speed
+      const targetFov = 53 + Math.min(2.5, kmh * 0.04);
       camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
       camera.updateProjectionMatrix();
     } else {
