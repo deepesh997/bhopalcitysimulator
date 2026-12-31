@@ -35,7 +35,7 @@ import { buildKolarWorld } from "./kolarMap.js";
 import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=radio2";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
 import { CharacterController } from "./CharacterController.js";
-import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=kit1";
+import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=kit2";
 
 // --- Services ---
 const profile = loadProfile();
