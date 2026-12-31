@@ -35,7 +35,7 @@ import { buildKolarWorld } from "./kolarMap.js";
 import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=kit4";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
 import { CharacterController } from "./CharacterController.js";
-import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=kit5";
+import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=walk1";
 import { U as KIT_U, lightSigns as kitLightSigns } from "./kit3d/kit.js";
 import { buildKitStreetLife } from "./kit3d/streetFoodAndHouses.js?v=kit4";
 import { buildKitShopsAndTowers } from "./kit3d/shopsAndTowers.js?v=kit5";
@@ -135,6 +135,12 @@ const nyPreviewText = $("ny-preview-text");
 const nyWhatsappBtn = $("ny-whatsapp-btn");
 const nyCopyBtn = $("ny-copy-btn");
 const nyFwBtn = $("ny-fw-btn");
+const walkActions = $("walk-actions");
+const walkRunBtn = $("walk-run-btn");
+const walkJumpBtn = $("walk-jump-btn");
+const walkCrouchBtn = $("walk-crouch-btn");
+let walkRunActive = false;
+let walkCrouchActive = false;
 const toastEl = $("toast");
 const jobBar = $("job-bar");
 const jobText = $("job-text");
@@ -1570,8 +1576,21 @@ function updateGps() {
   }
 }
 
+walkRunBtn?.addEventListener("click", () => {
+  walkRunActive = !walkRunActive;
+  walkRunBtn.classList.toggle("active", walkRunActive);
+});
+walkJumpBtn?.addEventListener("click", () => {
+  if (playerMode === "walking" && characterCtrl.grounded) jumpQueued = true;
+});
+walkCrouchBtn?.addEventListener("click", () => {
+  walkCrouchActive = !walkCrouchActive;
+  walkCrouchBtn.classList.toggle("active", walkCrouchActive);
+});
+
 function syncTouchVisibility() {
   if (!started) return;
+  if (walkActions) walkActions.classList.toggle("hidden", playerMode !== "walking");
   const isMobile =
     (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
     window.innerWidth <= 920 ||
@@ -2039,8 +2058,8 @@ function animate(now) {
       autoMesh.userData.frontPivot.rotation.y += (steerDir * 0.42 - autoMesh.userData.frontPivot.rotation.y) * Math.min(1, dt * 10);
     }
   } else {
-    const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight");
-    const crouch = keys.has("KeyX") || keys.has("ControlLeft");
+    const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight") || walkRunActive;
+    const crouch = keys.has("KeyX") || keys.has("ControlLeft") || walkCrouchActive;
     const dir = (gas ? 1 : 0) - (brake ? 1 : 0);
     characterCtrl.update(
       dt,
@@ -2162,9 +2181,11 @@ function animate(now) {
       camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
       camera.updateProjectionMatrix();
     } else {
-      speedVal.textContent = isSwimming ? "SWIM" : "WALK";
-      gearVal.textContent = isSwimming ? "🌊" : "👣";
-      playerRocketbox.update(dt, isSwimming ? 3.5 : Math.hypot(human.vx || 0, human.vz || 0));
+      const sprintNow = keys.has("ShiftLeft") || keys.has("ShiftRight") || walkRunActive;
+      const crouchNow = keys.has("KeyX") || keys.has("ControlLeft") || walkCrouchActive;
+      speedVal.textContent = isSwimming ? "SWIM" : crouchNow ? "CROUCH" : sprintNow && Math.abs(characterCtrl.currentSpeed) > 1 ? "RUN" : "WALK";
+      gearVal.textContent = isSwimming ? "🌊" : crouchNow ? "🧎" : sprintNow ? "🏃" : "👣";
+      playerRocketbox.update(dt, isSwimming ? 10 : Math.abs(characterCtrl.currentSpeed || 0), crouchNow ? "sit" : null);
       camera.position.lerp(new THREE.Vector3(human.x + Math.sin(human.heading) * 11.5, isSwimming ? 5.2 : 6.2, human.z + Math.cos(human.heading) * 11.5), 1 - Math.pow(0.012, dt));
       camera.lookAt(human.x - Math.sin(human.heading) * 4, isSwimming ? 0.8 : 2.6, human.z - Math.cos(human.heading) * 4);
     }

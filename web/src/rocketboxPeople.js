@@ -125,7 +125,7 @@ export function attachRocketboxHuman(targetGroup, personKey = "arjun", { scale =
       if (!state.ready || !state.mixer) return;
       const desired = forcedClip && state.actions[forcedClip]
         ? forcedClip
-        : speed > 6.5 && state.actions.run
+        : speed > 13.0 && state.actions.run
           ? "run"
           : speed > 0.35 && state.actions.walk
             ? "walk"
@@ -134,11 +134,13 @@ export function attachRocketboxHuman(targetGroup, personKey = "arjun", { scale =
         const prev = state.actions[state.current];
         const next = state.actions[desired];
         next.reset().setEffectiveWeight(1).play();
-        next.timeScale = desired === "walk" ? Math.max(0.75, speed / 3.4) : 1;
-        if (prev) next.crossFadeFrom(prev, 0.2, false);
+        next.timeScale = desired === "walk" ? Math.max(0.8, speed / 7.5) : desired === "run" ? Math.max(0.9, speed / 14.0) : 1;
+        if (prev) next.crossFadeFrom(prev, 0.18, false);
         state.current = desired;
       } else if (desired === "walk" && state.actions.walk) {
-        state.actions.walk.timeScale = Math.max(0.75, speed / 3.4);
+        state.actions.walk.timeScale = Math.max(0.8, speed / 7.5);
+      } else if (desired === "run" && state.actions.run) {
+        state.actions.run.timeScale = Math.max(0.9, speed / 14.0);
       }
       state.mixer.update(dt);
     },
