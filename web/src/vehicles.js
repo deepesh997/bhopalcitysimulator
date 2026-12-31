@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { createTextTexture } from "./textures.js";
 import { loadDracoGlb } from "./assetLoader.js";
 import { buildHeroTirrii } from "./tirriiModel.js?v=tirrii3d3";
+import { buildKitVehicle } from "./kit3d/wheelsAndBuild.js?v=kit3";
 
 const texLoader = new THREE.TextureLoader();
 
@@ -152,6 +153,28 @@ export const VEHICLE_SPECS = [
     baseFreq: 42,
   },
   {
+    id: "sedan",
+    nameEn: "Indian Sedan",
+    nameHi: "सेडान कार",
+    plate: "MP 04 SD 5502",
+    badge: "4-Wheeler • Smooth Cruiser",
+    maxSpeed: 72,
+    reverseMax: 18,
+    accel: 44,
+    brake: 52,
+    turnRate: 1.9,
+    leanMax: 0.05,
+    bounceAmp: 0.015,
+    colRadius: 3.1,
+    camBack: 11.0,
+    camHeight: 4.9,
+    driverY: 2.58,
+    driverZ: 0.15,
+    fuelRate: 0.30,
+    speedScale: 1.65,
+    baseFreq: 40,
+  },
+  {
     id: "suv",
     nameEn: "Bhopal SUV",
     nameHi: "एसयूवी",
@@ -172,6 +195,28 @@ export const VEHICLE_SPECS = [
     fuelRate: 0.36,
     speedScale: 1.68,
     baseFreq: 36,
+  },
+  {
+    id: "police",
+    nameEn: "Bhopal Police SUV",
+    nameHi: "पुलिस जीप",
+    plate: "MP 04 PL 0100",
+    badge: "Emergency • Police Patrol",
+    maxSpeed: 78,
+    reverseMax: 20,
+    accel: 46,
+    brake: 54,
+    turnRate: 1.85,
+    leanMax: 0.07,
+    bounceAmp: 0.018,
+    colRadius: 3.2,
+    camBack: 11.8,
+    camHeight: 5.4,
+    driverY: 3.05,
+    driverZ: 0.0,
+    fuelRate: 0.34,
+    speedScale: 1.68,
+    baseFreq: 38,
   },
   {
     id: "bus",
@@ -224,7 +269,9 @@ export function getVehicleSpec(id) {
 }
 
 export function buildVehicleMesh(id, autoFactory) {
-  if (id === "auto") return autoFactory();
+  if (["auto", "scooter", "hatchback", "sedan", "suv", "police", "bus"].includes(id)) {
+    return buildKitVehicle(id);
+  }
   if (id === "tirrii") return buildHeroTirrii();
 
   const g = new THREE.Group();

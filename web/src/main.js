@@ -32,10 +32,12 @@ import { OpenFreeMapService } from "./openFreeMapService.js?v=osm1";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=big1";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
 import { buildKolarWorld } from "./kolarMap.js";
-import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=radio2";
+import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=kit3";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
 import { CharacterController } from "./CharacterController.js";
 import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=kit2";
+import { U as KIT_U, lightSigns as kitLightSigns } from "./kit3d/kit.js";
+import { buildKitStreetLife } from "./kit3d/streetFoodAndHouses.js?v=kit3";
 
 // --- Services ---
 const profile = loadProfile();
@@ -271,6 +273,7 @@ scene.add(sun.target);
 const { lake, waterTex, waterMat, skyDome, sunDisc, lampBulbs, lampLights, lampCones, coneMat, boats, signals, colliders, clouds } = buildWorld(scene);
 buildBigBhopalExtension(scene, colliders);
 const streetEnhancements = buildBhopalStreetEnhancements(scene, colliders);
+buildKitStreetLife(scene);
 const carvedMandir = buildCarvedMandir(34, 42, colliders);
 scene.add(carvedMandir.group);
 const lakeFlowers = buildFloatingLakeFlowers();
@@ -1172,6 +1175,9 @@ function applyEnvironment() {
     waterMat.uniforms.uFogDensity.value = scene.fog.density;
   }
   scene.environmentIntensity = t.isNight ? 0.25 : 0.55;
+  KIT_U.uNight.value = t.isNight ? 1 : 0;
+  KIT_U.uWet.value = w.rainIntensity;
+  kitLightSigns();
 
   istClock.textContent = `${t.istLabel} IST`;
   const wIcon = t.isNight && w.icon === "☀️" ? "🌙" : w.icon;
@@ -1853,6 +1859,7 @@ function animate(now) {
   if (envTick > 1.0) { envTick = 0; applyEnvironment(); }
 
   // Water shader time, ripples, drifting clouds & bobbing boats
+  KIT_U.uT.value = elapsedSec;
   if (waterMat) waterMat.uniforms.uTime.value = elapsedSec;
   waterTex.offset.x += dt * (0.014 + wet * 0.02);
   waterTex.offset.y += dt * (0.008 + wet * 0.015);
