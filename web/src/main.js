@@ -17,7 +17,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CONFIG, STOPS, loadProfile, saveProfile } from "./config.js?v=big1";
-import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js?v=art1";
+import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js?v=maauto1";
 import { buildBigBhopalExtension } from "./bigBhopalExtension.js?v=big2";
 import { buildBhopalStreetEnhancements } from "./bhopalStreetDetail.js?v=ma1";
 import { buildCarvedMandir, buildFloatingLakeFlowers } from "./mandirWaterArt.js?v=art1";
@@ -609,7 +609,7 @@ if (playerNameInput && profile.playerName) {
 }
 
 const RIDER_MOUNTS = {
-  auto:      { x: 0,    y: 0.72, z: 0.1,   scale: 0.8,  grip: [-0.66, 2.22, -0.96] },
+  auto:      { x: 0,    y: 0.45, z: -0.45, scale: 0.64, grip: [-0.6, 1.85, -1.16] },
   tirrii:    { x: 0,    y: 0.72, z: -0.45, scale: 0.86, grip: [-0.68, 2.75, -1.35] },
   scooter:   { x: 0,    y: 0.72, z: 0.42,  scale: 0.88, grip: [-0.66, 2.55, -0.92] },
   bike:      { x: 0,    y: 0.76, z: 0.25,  scale: 0.88, grip: [-0.72, 2.48, -1.05] },
@@ -960,7 +960,7 @@ function updateBeaconVisual() {
 const seatedPassenger = buildPassengerNpc();
 if (seatedPassenger.children[0]) seatedPassenger.children[0].visible = false; // hide contact shadow
 const PASSENGER_SEATS = {
-  auto:      { x: 0.36,  y: 0.65, z: 1.5,   scale: 0.72, rotY: 0 },
+  auto:      { x: 0.35,  y: 0.48, z: 1.12,  scale: 0.62, rotY: 0 },
   tirrii:    { x: 0.55,  y: 0.72, z: 1.85,  scale: 0.82, rotY: 0 },
   scooter:   { x: 0,     y: 0.76, z: 1.15,  scale: 0.78, rotY: 0 },
   bike:      { x: 0,     y: 0.82, z: 1.05,  scale: 0.78, rotY: 0 },

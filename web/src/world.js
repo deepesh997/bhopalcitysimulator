@@ -4,6 +4,7 @@
 
 import * as THREE from "three";
 import { CONFIG } from "./config.js";
+import { buildMumbaiStyleAuto } from "./mumbaiStyleAuto.js?v=maauto1";
 import {
   createGrassTexture,
   createPaverTexture,
@@ -862,6 +863,10 @@ export function buildWorld(scene) {
 }
 
 export function buildAutoRickshaw() {
+  return buildMumbaiStyleAuto();
+}
+
+function buildLegacyAutoRickshawUnused() {
   const auto = new THREE.Group();
   // Automotive clearcoat PBR paint inspired by threejs webgl_materials_car!
   const greenMat = new THREE.MeshPhysicalMaterial({ color: 0x0f7535, metalness: 0.55, roughness: 0.26, clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 1.2 });
