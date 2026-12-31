@@ -32,7 +32,7 @@ import { OpenFreeMapService } from "./openFreeMapService.js?v=osm1";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=big1";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
 import { buildKolarWorld } from "./kolarMap.js";
-import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=kit4";
+import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=cam2";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
 import { CharacterController } from "./CharacterController.js";
 import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=walk1";
@@ -74,6 +74,8 @@ let jumpQueued = false;
 
 const CAMERA_MODES = ["CHASE", "DRIVER", "DASH", "REAR", "ORBIT"];
 let camModeIdx = 0;
+let camHeading = -Math.PI / 2;
+const camLookTarget = new THREE.Vector3();
 
 let mission = null;
 const keys = new Set();
@@ -2164,21 +2166,38 @@ function animate(now) {
       } else {
         const pZoom = camera.aspect < 1 ? 1.38 : 1.0;
         const hZoom = camera.aspect < 1 ? 1.12 : 1.0;
-        // Pull camera slightly closer at speed so moving vehicles NEVER look small
-        const speedClose = 1 - Math.min(0.14, kmh * 0.0022);
-        camera.position.lerp(
-          new THREE.Vector3(
-            vehicle.x + sinH * currentSpec.camBack * pZoom * speedClose,
-            currentSpec.camHeight * hZoom,
-            vehicle.z + cosH * currentSpec.camBack * pZoom * speedClose
-          ),
-          1 - Math.pow(0.015, dt)
+        // Smooth corner-swinging chase heading (shows side profile & lean into turns)
+        let dh = vehicle.heading - camHeading;
+        while (dh > Math.PI) dh -= Math.PI * 2;
+        while (dh < -Math.PI) dh += Math.PI * 2;
+        camHeading += dh * (1 - Math.exp(-5.5 * dt));
+        const cSin = Math.sin(camHeading), cCos = Math.cos(camHeading);
+
+        // Gentle acceleration squat / braking dive + road micro-suspension feel
+        const accelLag = gas ? 0.38 : brake ? -0.24 : 0;
+        const speedClose = 1 - Math.min(0.1, kmh * 0.0018);
+        const roadBob = Math.sin(elapsedSec * 16) * 0.022 * Math.min(1, kmh / 45);
+        const desiredPos = new THREE.Vector3(
+          vehicle.x + cSin * (currentSpec.camBack * pZoom * speedClose + accelLag),
+          currentSpec.camHeight * hZoom + roadBob,
+          vehicle.z + cCos * (currentSpec.camBack * pZoom * speedClose + accelLag)
         );
-        camera.lookAt(vehicle.x - sinH * 11, 1.15, vehicle.z - cosH * 11);
+        camera.position.lerp(desiredPos, 1 - Math.exp(-8.5 * dt));
+
+        // Smoothly lead lookAt slightly into corners
+        const leadSide = steerDir * 1.15;
+        const desiredLook = new THREE.Vector3(
+          vehicle.x - sinH * 11 + cosH * leadSide,
+          1.22 + roadBob * 0.5,
+          vehicle.z - cosH * 11 - sinH * leadSide
+        );
+        if (camLookTarget.lengthSq() === 0) camLookTarget.copy(desiredLook);
+        camLookTarget.lerp(desiredLook, 1 - Math.exp(-10 * dt));
+        camera.lookAt(camLookTarget);
       }
-      // Keep FOV tight so vehicle stays large & commanding even at top speed
-      const targetFov = 53 + Math.min(2.5, kmh * 0.04);
-      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
+      // Subtle, focused FOV response
+      const targetFov = 53 + Math.min(3.5, kmh * 0.05);
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5);
       camera.updateProjectionMatrix();
     } else {
       const sprintNow = keys.has("ShiftLeft") || keys.has("ShiftRight") || walkRunActive;
