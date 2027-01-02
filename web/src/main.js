@@ -2406,17 +2406,20 @@ function animate(now) {
   }
 
   // Update Spatial 3D Audio + Radio Service
+  audioManager.update(dt, {
   const surfaceKind = human.inWater || fwAnchorZ < -48
     ? "water"
-    : Math.abs(fwAnchorZ - 18) < 10.5 || Math.abs(fwAnchorX) < 10
-      ? "asphalt"
-      : Math.abs(fwAnchorZ - 18) < 14
-        ? "concrete"
-        : Math.abs(fwAnchorX - 60) < 25 && Math.abs(fwAnchorZ - 32) < 20
-          ? "tiles"
-          : wet > 0.35
-            ? "mud"
-            : "grass";
+    : Math.hypot(fwAnchorX - (-35), fwAnchorZ - 115) < 28
+      ? "gravel"
+      : Math.abs(fwAnchorZ - 18) < 10.5 || Math.abs(fwAnchorX) < 10
+        ? "asphalt"
+        : Math.abs(fwAnchorZ - 18) < 14
+          ? "concrete"
+          : Math.abs(fwAnchorX - 60) < 25 && Math.abs(fwAnchorZ - 32) < 20
+            ? "tiles"
+            : wet > 0.35
+              ? "mud"
+              : "grass";
   audioManager.update(dt, {
     px: fwAnchorX,
     pz: fwAnchorZ,

@@ -74,6 +74,7 @@ export class SpatialAudioEngine {
     this.rainLightNode = null;
     this.rainHeavyNode = null;
     this.rainRoofNode = null;
+    this.rainCanopyNode = null;
     this.windNode = null;
     this.lakeWavesPos = null;
 
@@ -240,7 +241,8 @@ export class SpatialAudioEngine {
   _buildWeatherAudio() {
     this.rainLightNode = this._makeLoopNoise(1600, 0.5, "bandpass", this.weatherBus);
     this.rainHeavyNode = this._makeLoopNoise(650, 0.6, "lowpass", this.weatherBus);
-    this.rainRoofNode = this._makeLoopNoise(2400, 1.8, "bandpass", this.weatherBus);
+    this.rainRoofNode = this._makeLoopNoise(3400, 2.2, "bandpass", this.weatherBus);
+    this.rainCanopyNode = this._makeLoopNoise(1150, 1.4, "bandpass", this.weatherBus);
     this.windNode = this._makeLoopNoise(380, 1.2, "bandpass", this.weatherBus);
 
     // Positional lake waves along Upper Lake shoreline
@@ -497,13 +499,15 @@ export class SpatialAudioEngine {
       this.lastFootstepPhase = 0;
     }
 
-    // 4. Weather audio (light rain, heavy monsoon, roof/canopy patter, wind, thunder, lake waves)
+    // 4. Weather audio (light rain, heavy monsoon, metal roof vs Tirri canopy patter, wind, thunder, lake waves)
     const lightGain = rainIntensity > 0.05 ? Math.min(1, rainIntensity * 1.4) * 0.08 : 0;
     const heavyGain = rainIntensity > 0.45 ? (rainIntensity - 0.45) * 0.18 : 0;
-    const canopyBoost = (playerMode === "driving" && (vehicleId === "tirri" || vehicleId === "auto")) ? 1.35 : 0.7;
+    const inCanopyVeh = playerMode === "driving" && (vehicleId === "tirri" || vehicleId === "auto");
+    const inMetalVeh = playerMode === "driving" && !inCanopyVeh && vehicleId !== "bike" && vehicleId !== "scooter";
     this.rainLightNode.gain.gain.setTargetAtTime(lightGain, t, 0.25);
     this.rainHeavyNode.gain.gain.setTargetAtTime(heavyGain, t, 0.25);
-    this.rainRoofNode.gain.gain.setTargetAtTime(rainIntensity * 0.045 * canopyBoost, t, 0.25);
+    this.rainCanopyNode.gain.gain.setTargetAtTime(rainIntensity * (inCanopyVeh ? 0.065 : 0.01), t, 0.25);
+    this.rainRoofNode.gain.gain.setTargetAtTime(rainIntensity * (inMetalVeh ? 0.055 : 0.018), t, 0.25);
     this.windNode.gain.gain.setTargetAtTime(Math.min(0.09, (windSpeedKmh / 45) * 0.07), t, 0.4);
 
     if (rainIntensity > 0.6) {
