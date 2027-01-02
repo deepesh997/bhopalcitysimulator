@@ -10,13 +10,15 @@ import {
   createGrassTexture,
   createPaverTexture,
   createAsphaltTexture,
+  createPbrAsphaltSet,
+  createPbrPaverSet,
   createCurbTexture,
   createSandstoneTexture,
   createBuildingFacade,
   createWaterTexture,
   createTextTexture,
   createSkyDome,
-} from "./textures.js?v=kit1";
+} from "./textures.js?v=env2";
 
 function makeBox(w, h, d, color, opts = {}) {
   const mat = new THREE.MeshStandardMaterial({
@@ -104,8 +106,23 @@ function addPatch(scene, x, z, w, d) {
 function addRoad(scene, x, z, length, width, alongX, curbTex, paverTex) {
   const sx = alongX ? length : width;
   const sz = alongX ? width : length;
-  const roadTex = createAsphaltTexture(alongX ? Math.round(length / 18) : 1, alongX ? 1 : Math.round(length / 18));
-  const road = makeBox(sx, 0.3, sz, 0xffffff, { map: roadTex, roughness: 0.94, receiveShadow: true });
+  const rx = alongX ? Math.round(length / 18) : 1;
+  const rz = alongX ? 1 : Math.round(length / 18);
+  const pbr = createPbrAsphaltSet("cracked", rx, rz);
+  const roadMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: pbr.map,
+    normalMap: pbr.normalMap,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughnessMap: pbr.roughnessMap,
+    roughness: 0.92,
+    aoMap: pbr.aoMap,
+    aoMapIntensity: 0.65,
+    metalness: 0.04,
+    receiveShadow: true,
+  });
+  const road = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.3, sz), roadMat);
+  road.receiveShadow = true;
   road.position.set(x, 0.15, z);
   scene.add(road);
 
@@ -610,15 +627,28 @@ export function buildWorld(scene) {
 
         float shoreFactor = clamp(abs(vWorldPos.z) / 140.0, 0.0, 1.0);
         vec3 baseCol = mix(uShallowColor, uDeepColor, shoreFactor);
-        // Richer sky & sun-shimmer mirror reflections
+        // Shoreline foam along Upper Lake promenade edge
+        float foamWave = sin(p.x * 0.35 + uTime * 2.2) * 0.5 + 0.5;
+        float shorelineFoam = smoothstep(10.0, 1.2, abs(vWorldPos.z)) * (0.28 + 0.25 * foamWave);
+        baseCol = mix(baseCol, vec3(0.88, 0.94, 0.98), shorelineFoam);
+
+        // Richer sky & sun-shimmer mirror reflections + night lamp shimmer
         vec3 R = reflect(-V, N);
         float skyRef = clamp(R.y * 0.8 + 0.25, 0.0, 1.0);
         vec3 reflectCol = mix(uSkyColor, uSunColor * 0.95, pow(max(dot(R, normalize(uSunDir)), 0.0), 6.0) * 0.55);
+        float nightShimmer = smoothstep(0.35, 0.0, length(uSkyColor)) * (0.12 + 0.1 * sin(p.x * 0.5 + uTime * 2.0));
+        reflectCol += vec3(1.0, 0.72, 0.32) * nightShimmer;
         vec3 col = mix(baseCol, reflectCol, clamp(fresnel * 0.82 * skyRef + 0.12, 0.0, 0.9));
 
         vec3 H = normalize(normalize(uSunDir) + V);
         float spec = pow(max(dot(N, H), 0.0), 110.0);
         col += uSunColor * spec * 1.55;
+
+        // Rain-drop ring ripples on lake surface
+        if (uRain > 0.05) {
+          float rDrop = sin(length(fract(p * 0.25) - 0.5) * 28.0 - uTime * 9.0) * 0.5 + 0.5;
+          col += vec3(0.18, 0.22, 0.28) * rDrop * uRain * 0.18;
+        }
 
         float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
         col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
@@ -778,13 +808,31 @@ export function buildWorld(scene) {
   const lampLights = [chaiLight];
   const lampCones = [];
   const coneGeo = new THREE.ConeGeometry(5.6, 10.2, 16, 1, true);
-  const coneMat = new THREE.MeshBasicMaterial({
-    color: 0xffc873,
+  const coneMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(0xffc873) },
+      uOpacity: { value: 0.0 },
+    },
     transparent: true,
-    opacity: 0.0,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     depthWrite: false,
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      void main() {
+        float fade = smoothstep(0.0, 0.88, vUv.y);
+        gl_FragColor = vec4(uColor, uOpacity * fade);
+      }
+    `,
   });
 
   for (let x = -135; x <= 135; x += 45) {
@@ -1879,52 +1927,125 @@ function makeToonLabel(nameEn, nameHi, bgHex) {
 
 export function buildMotuCharacter() {
   const g = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe3a87b, roughness: 0.65 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe3a87b, roughness: 0.62 });
   const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.72 });
-  const vestMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.8 });
+  const vestMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.78 });
   const dhotiMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.82 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.88 });
+  const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25 });
 
   g.add(makeContactShadow(0.95, 0.95, 0.36));
 
   // Sturdy legs & brown sandals
-  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.72, 6, 10), dhotiMat);
-  legL.position.set(-0.34, 0.62, 0); legL.castShadow = true; g.add(legL);
-  const legR = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.72, 6, 10), dhotiMat);
-  legR.position.set(0.34, 0.62, 0); legR.castShadow = true; g.add(legR);
+  const legL = new THREE.Group();
+  legL.position.set(-0.32, 0.95, 0);
+  const legLMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.62, 6, 12), dhotiMat);
+  legLMesh.position.y = -0.35; legLMesh.castShadow = true;
+  const footL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.46), shoeMat);
+  footL.position.set(0, -0.78, -0.06);
+  legL.add(legLMesh, footL);
+  g.add(legL);
 
-  // Iconic plump round belly + red kurta + black vest jacket
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.92, 18, 14), redMat);
-  belly.scale.set(1.06, 1.05, 0.96); belly.position.set(0, 1.85, 0); belly.castShadow = true; g.add(belly);
-  const vestL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.15, 0.95), vestMat);
-  vestL.position.set(-0.56, 2.02, 0); g.add(vestL);
-  const vestR = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.15, 0.95), vestMat);
-  vestR.position.set(0.56, 2.02, 0); g.add(vestR);
+  const legR = new THREE.Group();
+  legR.position.set(0.32, 0.95, 0);
+  const legRMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.62, 6, 12), dhotiMat);
+  legRMesh.position.y = -0.35; legRMesh.castShadow = true;
+  const footR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.46), shoeMat);
+  footR.position.set(0, -0.78, -0.06);
+  legR.add(legRMesh, footR);
+  g.add(legR);
 
-  // Arms
-  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.85, 6, 10), redMat);
-  armL.position.set(-1.05, 1.98, 0); armL.rotation.z = 0.22; g.add(armL);
-  const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.85, 6, 10), redMat);
-  armR.position.set(1.05, 1.98, 0); armR.rotation.z = -0.22; g.add(armR);
+  // Smooth rounded red kurta torso + curved open black Nehru vest (no intersecting box corners!)
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.86, 22, 18), redMat);
+  belly.scale.set(1.04, 1.06, 0.92);
+  belly.position.set(0, 1.86, 0);
+  belly.castShadow = true;
+  g.add(belly);
 
-  // Round head + side hair tufts + expressive face with signature curled mustache
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 14), skinMat);
-  head.position.set(0, 3.12, 0); head.castShadow = true; g.add(head);
-  for (const sx of [-0.62, 0.62]) {
-    const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), hairMat);
-    tuft.position.set(sx, 3.22, 0.08); g.add(tuft);
+  // Curved open vest shell wrapping cleanly around the sides & back of the kurta
+  const vestShell = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.86, 0.94, 0.96, 22, 1, true, Math.PI * 0.2, Math.PI * 1.6),
+    new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.8, side: THREE.DoubleSide })
+  );
+  vestShell.position.set(0, 1.94, 0.04);
+  vestShell.rotation.y = Math.PI;
+  vestShell.castShadow = true;
+  g.add(vestShell);
+
+  // Kurta collar
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.07, 8, 18), redMat);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.set(0, 2.58, 0);
+  g.add(collar);
+
+  // Arms + skin hands
+  const armL = new THREE.Group();
+  armL.position.set(-0.96, 2.38, 0);
+  const armLMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.72, 6, 10), redMat);
+  armLMesh.position.y = -0.38; armLMesh.castShadow = true;
+  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), skinMat);
+  handL.position.y = -0.82;
+  armL.add(armLMesh, handL);
+  armL.rotation.z = 0.22;
+  g.add(armL);
+
+  const armR = new THREE.Group();
+  armR.position.set(0.96, 2.38, 0);
+  const armRMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.72, 6, 10), redMat);
+  armRMesh.position.y = -0.38; armRMesh.castShadow = true;
+  const handR = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), skinMat);
+  handR.position.y = -0.82;
+  armR.add(armRMesh, handR);
+  armR.rotation.z = -0.22;
+  g.add(armR);
+
+  // 3D sculpted head, ears, tucked side hair, 3D eyes, nose & iconic curled mustache
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.58, 22, 18), skinMat);
+  head.position.set(0, 3.12, 0);
+  head.castShadow = true;
+  g.add(head);
+
+  for (const sx of [-1, 1]) {
+    // Ears
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), skinMat);
+    ear.scale.set(0.55, 1.0, 0.75);
+    ear.position.set(sx * 0.56, 3.08, 0.02);
+    g.add(ear);
+    // Subtle sculpted side-hair patch (no giant black ball!)
+    const sideHair = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), hairMat);
+    sideHair.scale.set(0.45, 0.95, 1.15);
+    sideHair.position.set(sx * 0.52, 3.24, 0.12);
+    g.add(sideHair);
+    // 3D Eyes & brows
+    const eyeW = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), eyeWhiteMat);
+    eyeW.position.set(sx * 0.2, 3.18, -0.51);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), pupilMat);
+    pupil.position.set(sx * 0.2, 3.18, -0.58);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.045, 0.05), hairMat);
+    brow.position.set(sx * 0.2, 3.32, -0.53);
+    brow.rotation.z = sx * -0.12;
+    g.add(eyeW, pupil, brow);
   }
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.48, 18), createNpcFaceMaterial(false, true));
-  face.position.set(0, 3.08, -0.64);
-  face.rotation.y = Math.PI;
-  g.add(face);
-  // Extra iconic wide curled mustache
-  const stache = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.11, 0.08), hairMat);
-  stache.position.set(0, 2.95, -0.65);
-  g.add(stache);
+  // Back hair rim
+  const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 12, 0, Math.PI * 2, Math.PI * 0.38, Math.PI * 0.38), hairMat);
+  backHair.position.set(0, 3.14, 0.08);
+  g.add(backHair);
+
+  // Round nose + smiling mouth + iconic curled handlebar mustache
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), skinMat);
+  nose.position.set(0, 3.06, -0.59);
+  g.add(nose);
+  for (const sx of [-1, 1]) {
+    const stache = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.038, 8, 12, Math.PI * 0.95), hairMat);
+    stache.position.set(sx * 0.14, 2.94, -0.57);
+    stache.rotation.z = sx > 0 ? Math.PI * 0.95 : Math.PI * 0.05;
+    g.add(stache);
+  }
 
   const label = makeToonLabel("Motu", "मोटू • समोसा प्रेमी", "#b91c1c");
-  label.position.set(0, 4.35, 0);
+  label.position.set(0, 4.55, 0);
   g.add(label);
 
   g.userData = { armL, armR, legL, legR, name: "Motu" };
@@ -1933,52 +2054,90 @@ export function buildMotuCharacter() {
 
 export function buildPatluCharacter() {
   const g = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6b48c, roughness: 0.65 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6b48c, roughness: 0.62 });
   const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.68 });
   const pantsMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.78 });
   const hairMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
   const glassFrameMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.8, roughness: 0.25 });
+  const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25 });
 
   g.add(makeContactShadow(0.65, 0.65, 0.32));
 
-  // Tall slim legs
-  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 1.05, 6, 10), pantsMat);
-  legL.position.set(-0.2, 0.72, 0); legL.castShadow = true; g.add(legL);
-  const legR = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 1.05, 6, 10), pantsMat);
-  legR.position.set(0.2, 0.72, 0); legR.castShadow = true; g.add(legR);
+  // Tall slim legs & dark shoes
+  const legL = new THREE.Group();
+  legL.position.set(-0.18, 1.15, 0);
+  const legLMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.92, 6, 10), pantsMat);
+  legLMesh.position.y = -0.5; legLMesh.castShadow = true;
+  const footL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.36), shoeMat);
+  footL.position.set(0, -1.04, -0.05);
+  legL.add(legLMesh, footL);
+  g.add(legL);
+
+  const legR = new THREE.Group();
+  legR.position.set(0.18, 1.15, 0);
+  const legRMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.92, 6, 10), pantsMat);
+  legRMesh.position.y = -0.5; legRMesh.castShadow = true;
+  const footR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.36), shoeMat);
+  footR.position.set(0, -1.04, -0.05);
+  legR.add(legRMesh, footR);
+  g.add(legR);
 
   // Tall slim yellow kurta torso
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 1.15, 8, 12), yellowMat);
-  torso.position.set(0, 2.05, 0); torso.castShadow = true; g.add(torso);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 1.12, 8, 14), yellowMat);
+  torso.position.set(0, 2.02, 0); torso.castShadow = true; g.add(torso);
 
-  // Slim arms
-  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.95, 6, 10), yellowMat);
-  armL.position.set(-0.45, 2.05, 0); armL.rotation.z = 0.14; g.add(armL);
-  const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.95, 6, 10), yellowMat);
-  armR.position.set(0.45, 2.05, 0); armR.rotation.z = -0.14; g.add(armR);
+  // Slim arms + hands
+  const armL = new THREE.Group();
+  armL.position.set(-0.42, 2.48, 0);
+  const armLMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.85, 6, 10), yellowMat);
+  armLMesh.position.y = -0.44; armLMesh.castShadow = true;
+  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), skinMat);
+  handL.position.y = -0.92;
+  armL.add(armLMesh, handL);
+  armL.rotation.z = 0.14;
+  g.add(armL);
 
-  // Tall head, neat hair & iconic round glasses
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 14), skinMat);
-  head.scale.set(0.95, 1.12, 0.95);
-  head.position.set(0, 3.28, 0); head.castShadow = true; g.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.48), hairMat);
-  hair.position.set(0, 3.38, 0.04); g.add(hair);
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.36, 18), createNpcFaceMaterial(false, false));
-  face.position.set(0, 3.24, -0.45);
-  face.rotation.y = Math.PI;
-  g.add(face);
-  // Signature round spectacles
-  for (const gx of [-0.15, 0.15]) {
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.02, 8, 16), glassFrameMat);
-    rim.position.set(gx, 3.28, -0.46);
-    g.add(rim);
+  const armR = new THREE.Group();
+  armR.position.set(0.42, 2.48, 0);
+  const armRMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.85, 6, 10), yellowMat);
+  armRMesh.position.y = -0.44; armRMesh.castShadow = true;
+  const handR = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), skinMat);
+  handR.position.y = -0.92;
+  armR.add(armRMesh, handR);
+  armR.rotation.z = -0.14;
+  g.add(armR);
+
+  // Tall sculpted head, neat hair cap, 3D eyes, nose & iconic round spectacles
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 16), skinMat);
+  head.scale.set(0.94, 1.12, 0.94);
+  head.position.set(0, 3.26, 0); head.castShadow = true; g.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.43, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.48), hairMat);
+  hair.position.set(0, 3.36, 0.04); g.add(hair);
+
+  for (const sx of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), skinMat);
+    ear.scale.set(0.55, 1, 0.7);
+    ear.position.set(sx * 0.4, 3.24, 0.02);
+    const eyeW = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), eyeWhiteMat);
+    eyeW.position.set(sx * 0.14, 3.28, -0.37);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), pupilMat);
+    pupil.position.set(sx * 0.14, 3.28, -0.43);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.02, 8, 16), glassFrameMat);
+    rim.position.set(sx * 0.14, 3.28, -0.44);
+    g.add(ear, eyeW, pupil, rim);
   }
   const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.025, 0.02), glassFrameMat);
-  bridge.position.set(0, 3.28, -0.46);
+  bridge.position.set(0, 3.28, -0.44);
   g.add(bridge);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), skinMat);
+  nose.scale.set(0.85, 1.1, 1.2);
+  nose.position.set(0, 3.19, -0.44);
+  g.add(nose);
 
   const label = makeToonLabel("Patlu", "पतलू • आइडिया मास्टर", "#ca8a04");
-  label.position.set(0, 4.35, 0);
+  label.position.set(0, 4.55, 0);
   g.add(label);
 
   g.userData = { armL, armR, legL, legR, name: "Patlu" };
