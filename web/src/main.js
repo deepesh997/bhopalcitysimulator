@@ -24,9 +24,9 @@ import { buildBhopalRoadDetails } from "./bhopalRoadDetails.js?v=env3";
 import { buildBhopalVegetation } from "./bhopalVegetation.js?v=env3";
 import { buildBhopalIndianProps } from "./bhopalIndianProps.js?v=env3";
 import { initAssetLoaders } from "./assetLoader.js?v=env2";
-import { WorldManager } from "./managers/WorldManager.js";
+import { WorldManager } from "./managers/WorldManager.js?v=map2";
 import { PhysicsManager } from "./managers/PhysicsManager.js";
-import { RoadManager } from "./managers/RoadManager.js";
+import { RoadManager } from "./managers/RoadManager.js?v=map2";
 import { SaveManager } from "./managers/SaveManager.js";
 import { EconomyManager } from "./managers/EconomyManager.js";
 import { TimeManager } from "./managers/TimeManager.js";
@@ -39,7 +39,7 @@ import { TrafficManager } from "./managers/TrafficManager.js";
 import { PedestrianManager } from "./managers/PedestrianManager.js";
 import { PassengerManager } from "./managers/PassengerManager.js";
 import { CAMERA_MODES as MANAGER_CAMERA_MODES, CameraManager } from "./managers/CameraManager.js?v=cam5";
-import { NavigationManager } from "./managers/NavigationManager.js?v=nav2";
+import { NavigationManager } from "./managers/NavigationManager.js?v=map2";
 import { MissionManager } from "./managers/MissionManager.js";
 import { EffectsManager } from "./managers/EffectsManager.js?v=fx1";
 import { UIManager } from "./managers/UIManager.js";
@@ -57,7 +57,7 @@ import { WeatherService } from "./weatherService.js?v=env2";
 import { AudioService } from "./audioService.js?v=kit1";
 import { SpeechService } from "./speechService.js?v=motu2";
 import { OpenFreeMapService } from "./openFreeMapService.js?v=osm1";
-import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=big1";
+import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=map2";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
 import { buildKolarWorld } from "./kolarMap.js";
 import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=cam5";
@@ -423,7 +423,7 @@ let activeDistrict = "vip";
 const activeStops = () => (activeDistrict === "kolar" ? KOLAR_STOPS : STOPS);
 const activePois = () => (activeDistrict === "kolar" ? KOLAR_POIS : MAP_POIS);
 const activeColliders = () => (activeDistrict === "kolar" ? kolarWorld.colliders : activeDistrict === "osm" ? osmColliders : colliders);
-const activeRoute = (fx, fz, tx, tz) => (activeDistrict === "kolar" ? computeKolarRoute(fx, fz, tx, tz) : computeRoute(fx, fz, tx, tz));
+const activeRoute = (fx, fz, tx, tz) => (activeDistrict === "kolar" ? computeKolarRoute(fx, fz, tx, tz) : computeRoute(fx, fz, tx, tz, currentVehicleId));
 
 function switchDistrict(district) {
   if (district !== "vip" && district !== "kolar" && district !== "osm") return;
@@ -1490,7 +1490,27 @@ function drawRoadMap(ctx, w, h, target, routePoints, showLabels = false) {
       pill("Petrol Pump", toX(105), toY(45) + 18);
     }
 
-    if (target) {
+    // Category-colored POI dots (Charging, Petrol, Garage, Hospital, Police, Transit, Landmarks)
+  const POI_COLORS = {
+    charging: "#22c55e",
+    fuel: "#f97316",
+    garage: "#a855f7",
+    hospital: "#ef4444",
+    police: "#3b82f6",
+    transit: "#eab308",
+    landmark: "#38bdf8",
+    market: "#f43f5e",
+    shop: "#fbbf24",
+  };
+  for (const poi of MAP_POIS) {
+    const col = POI_COLORS[poi.cat] || "#94a3b8";
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(toX(poi.x), toY(poi.z), showLabels ? 4.2 : 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (target) {
       ctx.fillStyle = mission?.stage === "dropoff" ? "#10b981" : mission ? "#f59e0b" : "#38bdf8";
       ctx.beginPath(); ctx.arc(toX(target.x), toY(target.z), showLabels ? 8 : 5, 0, Math.PI * 2); ctx.fill();
     }
@@ -1662,6 +1682,26 @@ function drawRoadMap(ctx, w, h, target, routePoints, showLabels = false) {
     }
   }
 
+  // Category-colored POI dots (Charging, Petrol, Garage, Hospital, Police, Transit, Landmarks)
+  const POI_COLORS = {
+    charging: "#22c55e",
+    fuel: "#f97316",
+    garage: "#a855f7",
+    hospital: "#ef4444",
+    police: "#3b82f6",
+    transit: "#eab308",
+    landmark: "#38bdf8",
+    market: "#f43f5e",
+    shop: "#fbbf24",
+  };
+  for (const poi of MAP_POIS) {
+    const col = POI_COLORS[poi.cat] || "#94a3b8";
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(toX(poi.x), toY(poi.z), showLabels ? 4.2 : 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   if (target) {
     ctx.fillStyle = mission?.stage === "dropoff" ? "#10b981" : mission ? "#f59e0b" : "#38bdf8";
     ctx.beginPath();
@@ -1682,22 +1722,53 @@ function drawRoadMap(ctx, w, h, target, routePoints, showLabels = false) {
   ctx.fill();
 }
 
+const clearWpBtn = $("clear-wp-btn");
+const mapMissionStatus = $("map-mission-status");
+const mapFilterBar = $("map-filter-bar");
+let activeMapCat = "all";
+
+clearWpBtn?.addEventListener("click", () => {
+  customWaypoint = null;
+  navigationManager.clearWaypoint();
+  updateBeaconVisual();
+  showToast("info", "Waypoint removed", "रास्ता हटाया गया");
+});
+
+mapFilterBar?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".map-filter-chip");
+  if (!btn) return;
+  activeMapCat = btn.dataset.cat || "all";
+  for (const c of mapFilterBar.querySelectorAll(".map-filter-chip")) {
+    c.classList.toggle("active", c === btn);
+  }
+  renderPoiList(mapSearch.value);
+});
+
 function renderPoiList(filter = "") {
+  if (mapMissionStatus) {
+    mapMissionStatus.textContent = mission
+      ? `Active: ₹${mission.fare} • ${mission.stage === "pickup" ? mission.pickup.nameEn : mission.dropoff.nameEn}`
+      : "No active mission • Tap Start Fare or 🎯 Missions";
+  }
   const q = filter.trim().toLowerCase();
+  const cats = activeMapCat === "all" ? null : activeMapCat.split(",");
   poiList.innerHTML = "";
-  activePois().filter((p) => !q || p.nameEn.toLowerCase().includes(q) || p.nameHi.includes(q)).forEach((poi) => {
-    const btn = document.createElement("button");
-    btn.className = "poi-item";
-    btn.innerHTML = `${poi.nameEn}<small>${poi.nameHi}</small>`;
-    btn.addEventListener("click", () => {
-      customWaypoint = { id: poi.id, x: poi.x, z: poi.z, nameEn: poi.nameEn, nameHi: poi.nameHi };
-      updateBeaconVisual();
-      openFreeMap.flyToLandmark(poi.id, poi.x, poi.z);
-      mapModal.classList.add("hidden");
-      showToast("info", `Waypoint set: ${poi.nameEn}`, `रास्ता सेट: ${poi.nameHi}`);
+  activePois()
+    .filter((p) => (!cats || cats.includes(p.cat)) && (!q || p.nameEn.toLowerCase().includes(q) || p.nameHi.includes(q)))
+    .forEach((poi) => {
+      const btn = document.createElement("button");
+      btn.className = "poi-item";
+      const approxTag = poi.approx ? " ~" : "";
+      btn.innerHTML = `${poi.nameEn}${approxTag}<small>${poi.nameHi}</small>`;
+      btn.addEventListener("click", () => {
+        customWaypoint = { id: poi.id, x: poi.x, z: poi.z, nameEn: poi.nameEn, nameHi: poi.nameHi };
+        updateBeaconVisual();
+        openFreeMap.flyToLandmark(poi.id, poi.x, poi.z);
+        mapModal.classList.add("hidden");
+        showToast("info", `Waypoint set: ${poi.nameEn}`, `रास्ता सेट: ${poi.nameHi}`);
+      });
+      poiList.appendChild(btn);
     });
-    poiList.appendChild(btn);
-  });
 }
 renderPoiList();
 
@@ -1709,7 +1780,7 @@ function updateGps() {
   const hasActiveTarget = Boolean(mission || customWaypoint);
 
   const route = activeDistrict === "vip"
-    ? navigationManager.getRoute(px, pz, target.x, target.z, hasActiveTarget)
+    ? navigationManager.getRoute(px, pz, target.x, target.z, hasActiveTarget, currentVehicleId)
     : activeRoute(px, pz, target.x, target.z);
   if (roadNameInd) {
     roadNameInd.textContent = (activeDistrict === "osm" && osmCity)
