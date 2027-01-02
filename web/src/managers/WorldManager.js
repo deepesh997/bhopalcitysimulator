@@ -18,6 +18,11 @@ export class WorldManager {
     return `${cx},${cz}`;
   }
 
+  setStreamRadius(radius) {
+    this.streamRadius = Math.max(220, Number(radius) || 420);
+    this.unloadRadius = Math.max(this.streamRadius + 240, 780);
+  }
+
   registerChunkObject(obj, x, z) {
     const cx = Math.floor(x / this.chunkSize);
     const cz = Math.floor(z / this.chunkSize);
@@ -74,6 +79,17 @@ export class WorldManager {
     }
   }
 
+  _disposeMaterial(mat) {
+    if (!mat) return;
+    const maps = ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap"];
+    for (const k of maps) {
+      if (mat[k] && typeof mat[k].dispose === "function") {
+        mat[k].dispose();
+      }
+    }
+    if (typeof mat.dispose === "function") mat.dispose();
+  }
+
   disposeFarChunks(playerX, playerZ) {
     const uSq = this.unloadRadius * this.unloadRadius;
     for (const [key, chunk] of this.chunks.entries()) {
@@ -84,6 +100,8 @@ export class WorldManager {
           obj.removeFromParent();
           obj.traverse?.((c) => {
             if (c.geometry) c.geometry.dispose();
+            if (Array.isArray(c.material)) c.material.forEach((m) => this._disposeMaterial(m));
+            else if (c.material) this._disposeMaterial(c.material);
           });
         }
         this.chunks.delete(key);

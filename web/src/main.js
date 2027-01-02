@@ -32,7 +32,7 @@ import { EconomyManager } from "./managers/EconomyManager.js";
 import { TimeManager } from "./managers/TimeManager.js";
 import { WeatherManager } from "./managers/WeatherManager.js";
 import { AudioManager } from "./managers/AudioManager.js?v=sp1";
-import { PerformanceManager } from "./managers/PerformanceManager.js";
+import { PerformanceManager } from "./managers/PerformanceManager.js?v=perf1";
 import { TirriVehicle } from "./managers/TirriVehicle.js";
 import { VehicleManager } from "./managers/VehicleManager.js";
 import { TrafficManager } from "./managers/TrafficManager.js?v=ai2";
@@ -278,7 +278,8 @@ function updateModeUI() {
 }
 
 // --- Three.js Setup ---
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.info.autoReset = false;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -2124,20 +2125,65 @@ bindVolSlider("vol-vehicle", "vehicle");
 bindVolSlider("vol-env", "environment");
 bindVolSlider("vol-weather", "weather");
 bindVolSlider("vol-char", "character");
+const getGfxTargets = () => ({
+  scene,
+  composerPass: bloomPass,
+  godRaysPass,
+  cinematicPass,
+  rainPoints: rainSystem,
+  sunLight: sun,
+  worldManager,
+  vegetationGroup: bhopalVegetation.group,
+  effectsManager,
+});
+
+function syncGfxControlsFromState() {
+  const s = performanceManager.settings;
+  if ($("gfx-res-scale")) { $("gfx-res-scale").value = String(Math.round(s.resolutionScale * 100)); $("res-scale-val").textContent = `${Math.round(s.resolutionScale * 100)}%`; }
+  if ($("gfx-render-dist")) { $("gfx-render-dist").value = String(s.renderDistance); $("render-dist-val").textContent = `${s.renderDistance}m`; }
+  if ($("gfx-traffic-dens")) { $("gfx-traffic-dens").value = String(Math.round(s.trafficDensity * 100)); $("traffic-dens-val").textContent = `${Math.round(s.trafficDensity * 100)}%`; }
+  if ($("gfx-ped-dens")) { $("gfx-ped-dens").value = String(Math.round(s.pedestrianDensity * 100)); $("ped-dens-val").textContent = `${Math.round(s.pedestrianDensity * 100)}%`; }
+  if ($("gfx-tex-qual")) $("gfx-tex-qual").value = s.textureQuality;
+  if ($("gfx-shadows")) $("gfx-shadows").checked = s.shadows;
+  if ($("gfx-reflections")) $("gfx-reflections").checked = s.reflections;
+  if ($("gfx-vegetation")) $("gfx-vegetation").checked = s.vegetation;
+  if ($("gfx-weather")) $("gfx-weather").checked = s.weatherEffects;
+  if ($("gfx-bloom")) $("gfx-bloom").checked = s.bloom;
+  if ($("gfx-ao")) $("gfx-ao").checked = s.ambientOcclusion;
+  if ($("gfx-aa")) $("gfx-aa").checked = s.antiAliasing;
+}
+
 gfxSelect.addEventListener("change", () => {
   const q = gfxSelect.value;
-  performanceManager.setQuality(q, {
-    composerPass: bloomPass,
-    godRaysPass,
-    rainPoints: rainSystem,
-    sunLight: sun,
-  });
-  effectsManager.setQuality(q);
-  useComposer = q !== "low";
-  if (q === "medium") bloomPass.strength = 0.16;
-  if (q === "high") bloomPass.strength = 0.26;
+  performanceManager.setQuality(q, getGfxTargets());
+  useComposer = q !== "low" && (performanceManager.settings.bloom || performanceManager.settings.ambientOcclusion || performanceManager.settings.antiAliasing);
+  syncGfxControlsFromState();
   showToast("info", `Graphics: ${q.toUpperCase()}`, `ग्राफ़िक्स: ${q.toUpperCase()}`);
 });
+
+const bindCustomGfx = (id, key, transform, isCheckbox = false) => {
+  const el = $(id);
+  if (!el) return;
+  el.addEventListener(isCheckbox ? "change" : "input", () => {
+    const val = isCheckbox ? el.checked : transform(el.value);
+    performanceManager.updateCustomSetting(key, val, getGfxTargets());
+    gfxSelect.value = "custom";
+    useComposer = performanceManager.settings.bloom || performanceManager.settings.ambientOcclusion || performanceManager.settings.antiAliasing;
+    syncGfxControlsFromState();
+  });
+};
+bindCustomGfx("gfx-res-scale", "resolutionScale", (v) => Number(v) / 100);
+bindCustomGfx("gfx-render-dist", "renderDistance", (v) => Number(v));
+bindCustomGfx("gfx-traffic-dens", "trafficDensity", (v) => Number(v) / 100);
+bindCustomGfx("gfx-ped-dens", "pedestrianDensity", (v) => Number(v) / 100);
+bindCustomGfx("gfx-tex-qual", "textureQuality", (v) => v);
+bindCustomGfx("gfx-shadows", "shadows", null, true);
+bindCustomGfx("gfx-reflections", "reflections", null, true);
+bindCustomGfx("gfx-vegetation", "vegetation", null, true);
+bindCustomGfx("gfx-weather", "weatherEffects", null, true);
+bindCustomGfx("gfx-bloom", "bloom", null, true);
+bindCustomGfx("gfx-ao", "ambientOcclusion", null, true);
+bindCustomGfx("gfx-aa", "antiAliasing", null, true);
 
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -2155,7 +2201,8 @@ let fpsFrames = 0;
 let fpsAcc = 0;
 
 function animate(now) {
-  requestAnimationFrame(animate);
+  try { renderer.compile(scene, camera); } catch {}
+requestAnimationFrame(animate);
   const dt = Math.min((now - prevTime) / 1000, 0.05);
   const elapsedSec = now / 1000;
   prevTime = now;
@@ -2181,6 +2228,8 @@ function animate(now) {
   const fwAnchorX = started ? (playerMode === "driving" ? vehicle.x : human.x) : 0;
   const fwAnchorZ = started ? (playerMode === "driving" ? vehicle.z : human.z) : 0;
   worldManager.updateStreaming(fwAnchorX, fwAnchorZ);
+  performanceManager.updateFrustum();
+  if (Math.random() < 0.02) worldManager.disposeFarChunks(fwAnchorX, fwAnchorZ);
   bhopalVegetation.update(elapsedSec, wState.windSpeedKmh || 10);
   environmentManager.updateTimeUniform(elapsedSec, fwAnchorX, fwAnchorZ);
   effectsManager.update(dt, {
@@ -2406,7 +2455,6 @@ function animate(now) {
   }
 
   // Update Spatial 3D Audio + Radio Service
-  audioManager.update(dt, {
   const surfaceKind = human.inWater || fwAnchorZ < -48
     ? "water"
     : Math.hypot(fwAnchorX - (-35), fwAnchorZ - 115) < 28
@@ -2604,6 +2652,7 @@ function animate(now) {
     camera.lookAt(0, 3, -6);
   }
 
+  renderer.info.reset();
   if (useComposer) {
     composer.render();
   } else {
@@ -2611,8 +2660,11 @@ function animate(now) {
   }
   if (shouldUpdatePerf && perfDetail) {
     const info = renderer.info.render;
-    perfDetail.textContent = `Perf: ${perfFps} FPS • ${info.calls} draw calls • ${Math.round(info.triangles / 1000)}k tris`;
+    const mem = renderer.info.memory;
+    const jsMb = performance.memory ? `${Math.round(performance.memory.usedJSHeapSize / 1048576)}MB` : "n/a";
+    perfDetail.textContent = `Perf: ${perfFps} FPS • ${info.calls} calls • ${Math.round(info.triangles / 1000)}k tris • Geo:${mem.geometries} Tex:${mem.textures} JS:${jsMb}`;
   }
 }
 
+try { renderer.compile(scene, camera); } catch {}
 requestAnimationFrame(animate);

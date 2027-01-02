@@ -352,11 +352,44 @@
         <div class="settings-grid">
           <label>Graphics Quality
             <select id="gfx-select">
-              <option value="high">High (Shadows + Full Effects)</option>
-              <option value="medium" selected>Medium (Balanced)</option>
               <option value="low">Low (Mobile Boost)</option>
+              <option value="medium" selected>Medium (Balanced)</option>
+              <option value="high">High (Shadows + Full Effects)</option>
+              <option value="ultra">Ultra (4K Shadows + Max Detail)</option>
+              <option value="custom">Custom</option>
             </select>
           </label>
+          <details class="gfx-custom-panel" style="margin:6px 0;padding:6px 8px;background:rgba(15,23,42,0.45);border-radius:8px;border:1px solid rgba(148,163,184,0.2);">
+            <summary style="cursor:pointer;font-size:12px;font-weight:600;color:#cbd5e1;">Custom Graphics &amp; Density Controls</summary>
+            <div style="display:grid;gap:6px;margin-top:8px;font-size:12px;">
+              <label>Resolution Scale (<span id="res-scale-val">100%</span>)
+                <input id="gfx-res-scale" type="range" min="50" max="150" value="100" style="width:100%;" />
+              </label>
+              <label>Render Distance (<span id="render-dist-val">760m</span>)
+                <input id="gfx-render-dist" type="range" min="350" max="1200" step="50" value="760" style="width:100%;" />
+              </label>
+              <label>Traffic Density (<span id="traffic-dens-val">75%</span>)
+                <input id="gfx-traffic-dens" type="range" min="25" max="100" step="5" value="75" style="width:100%;" />
+              </label>
+              <label>Pedestrian Density (<span id="ped-dens-val">75%</span>)
+                <input id="gfx-ped-dens" type="range" min="25" max="100" step="5" value="75" style="width:100%;" />
+              </label>
+              <label>Texture Quality
+                <select id="gfx-tex-qual">
+                  <option value="low">Low</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </label>
+              <label class="toggle-row"><span>Shadows</span><input id="gfx-shadows" type="checkbox" checked /></label>
+              <label class="toggle-row"><span>Reflections</span><input id="gfx-reflections" type="checkbox" checked /></label>
+              <label class="toggle-row"><span>Vegetation</span><input id="gfx-vegetation" type="checkbox" checked /></label>
+              <label class="toggle-row"><span>Weather Effects</span><input id="gfx-weather" type="checkbox" checked /></label>
+              <label class="toggle-row"><span>Bloom</span><input id="gfx-bloom" type="checkbox" checked /></label>
+              <label class="toggle-row"><span>Ambient Occlusion / Rays</span><input id="gfx-ao" type="checkbox" /></label>
+              <label class="toggle-row"><span>Anti-Aliasing</span><input id="gfx-aa" type="checkbox" checked /></label>
+            </div>
+          </details>
           <label class="toggle-row">
             <span>Audio (Engine / Horn / Rain)</span>
             <input id="audio-toggle" type="checkbox" checked />
@@ -406,6 +439,6 @@
     <div class="footer-attrib">Map data © OpenStreetMap contributors (ODbL 1.0) • Weather: Open-Meteo</div>
   </div>
 
-  <script type="module" src="./src/main.js?v=sp1"></script>
+  <script type="module" src="./src/main.js?v=perf1"></script>
 </body>
 </html>
