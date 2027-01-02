@@ -80,8 +80,13 @@ export const VEHICLE_SPECS = [
     colRadius: 2.75,
     camBack: 7.3,
     camHeight: 3.7,
-    driverY: 3.05,
-    driverZ: 0.45,
+    driverY: 2.92,
+    driverZ: 1.72,
+    bonnetY: 2.15,
+    bonnetZ: 2.55,
+    passengerX: 0.45,
+    passengerY: 2.85,
+    passengerZ: -0.35,
     fuelRate: 0.08,
     speedScale: 1.48,
     baseFreq: 86,
@@ -537,7 +542,9 @@ export function buildVehicleMesh(id, autoFactory) {
     const wRR = makeWheel(0.58, 0.42, chromeMat, tireMat); wRR.position.set(1.5, 0.58, 2.55);
     g.add(wF, wRL, wRR);
     wheels.push(wF, wRL, wRR);
-    addPlate(g, "MP 04 ER", "0812", "#16a34a", "#f8fafc", 1.12, 3.92);
+    const specObj = VEHICLE_SPECS.find((v) => v.id === "tirrii");
+    const plateParts = (specObj?.plate || "MP 04 ER 2027").split(" ");
+    addPlate(g, plateParts.slice(0, 3).join(" "), plateParts[3] || "2027", "#16a34a", "#f8fafc", 1.12, 3.92);
   } else if (id === "hatchback") {
     const paint = carPaint(0xf1f5f9, 0.65, 0.22);
     g.add(makeShadow(2.2, 3.6, 0.34));

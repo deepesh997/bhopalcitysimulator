@@ -38,7 +38,7 @@ import { VehicleManager } from "./managers/VehicleManager.js";
 import { TrafficManager } from "./managers/TrafficManager.js?v=ai2";
 import { PedestrianManager } from "./managers/PedestrianManager.js?v=ai2";
 import { PassengerManager } from "./managers/PassengerManager.js";
-import { CAMERA_MODES as MANAGER_CAMERA_MODES, CameraManager } from "./managers/CameraManager.js?v=cam5";
+import { CAMERA_MODES as MANAGER_CAMERA_MODES, CameraManager } from "./managers/CameraManager.js?v=p0";
 import { NavigationManager } from "./managers/NavigationManager.js?v=map2";
 import { MissionManager } from "./managers/MissionManager.js";
 import { EffectsManager } from "./managers/EffectsManager.js?v=fx1";
@@ -60,7 +60,7 @@ import { OpenFreeMapService } from "./openFreeMapService.js?v=osm1";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=map2";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
 import { buildKolarWorld } from "./kolarMap.js";
-import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=cam5";
+import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=p0";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
 import { CharacterController } from "./CharacterController.js?v=char4";
 import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=walk1";
@@ -239,7 +239,8 @@ function showToast(kind, en, hi) {
 
 function updateProfileUI() {
   cashDisplay.textContent = formatINR(profile.cash);
-  metaDisplay.textContent = `Lv.${profile.level} • ${profile.completedRides} rides`;
+  const rideWord = profile.completedRides === 1 ? "ride" : "rides";
+  metaDisplay.textContent = `Lv.${profile.level} • ${profile.completedRides} ${rideWord}`;
   if (playersDisplay) {
     const liveCount = multiplayer.getConnectedCount();
     const labelName = profile.playerName || "You";
@@ -439,8 +440,9 @@ function switchDistrict(district) {
   districtVipBtn?.classList.toggle("active", !isKolar && !isOsm);
   districtKolarBtn?.classList.toggle("active", isKolar);
 
-  mission = null;
-  customWaypoint = null;
+  if (mission) {
+    showToast("info", `Active fare preserved (₹${mission.fare})`, `सक्रिय सवारी सुरक्षित है (₹${mission.fare})`);
+  }
   updateBeaconVisual();
   updateJobUI();
   renderPoiList(mapSearch?.value || "");
@@ -1186,12 +1188,36 @@ function resetVehicle() {
   }
 }
 
-function checkMissionProgress() {
+function checkMissionProgress(dt = 0.016) {
   if (!mission) return;
+  if (!mission.stats) mission.stats = { collisions: 0, offroadSec: 0, hardBrakes: 0, stopHoldSec: 0, lastColAt: 0, lastBrakeAt: 0 };
   const ax = playerMode === "driving" ? vehicle.x : human.x;
   const az = playerMode === "driving" ? vehicle.z : human.z;
   const target = mission.stage === "pickup" ? mission.pickup : mission.dropoff;
-  if (Math.hypot(ax - target.x, az - target.z) > CONFIG.checkpointRadius) return;
+  const distToTarget = Math.hypot(ax - target.x, az - target.z);
+  if (distToTarget > CONFIG.checkpointRadius) {
+    mission.stats.stopHoldSec = 0;
+    return;
+  }
+
+  const kmh = playerMode === "driving" ? Math.abs(vehicle.speed) * currentSpec.speedScale : 0;
+  if (kmh > 3.5) {
+    mission.stats.stopHoldSec = 0;
+    if (jobText) jobText.textContent = fmtBi("Slow down (< 3 km/h) to stop", "रुकें (< 3 km/h)");
+    return;
+  }
+
+  mission.stats.stopHoldSec += dt;
+  if (mission.stats.stopHoldSec < 2.0) {
+    const rem = Math.max(0.1, 2.0 - mission.stats.stopHoldSec).toFixed(1);
+    if (jobText) {
+      jobText.textContent = mission.stage === "pickup"
+        ? fmtBi(`Boarding passenger... ${rem}s`, `यात्री बैठ रहे हैं... ${rem}s`)
+        : fmtBi(`Dropping off... ${rem}s`, `यात्री उतर रहे हैं... ${rem}s`);
+    }
+    return;
+  }
+  mission.stats.stopHoldSec = 0;
 
   if (mission.stage === "pickup") {
     mission.stage = "dropoff";
@@ -1204,9 +1230,14 @@ function checkMissionProgress() {
     appendChatMessage(mission.custom ? mission.custom.titleEn : "Passenger", en, "peer");
     speechService.speak(hi, { role: "peer", preferHindi: true });
   } else {
-    const fare = mission.fare;
+    const st = mission.stats;
+    const penalty = Math.min(4, st.collisions + (st.offroadSec > 3 ? 1 : 0) + (st.hardBrakes > 3 ? 1 : 0));
+    const stars = Math.max(1, 5 - penalty);
+    const starStr = "★".repeat(stars) + "☆".repeat(5 - stars);
+    const comfortBonus = stars === 5 ? Math.round(mission.fare * 0.1) : 0;
+    const fare = mission.fare + comfortBonus;
     const wasCustom = mission.custom;
-    const xpGain = 35 + Math.floor(fare / 10);
+    const xpGain = 25 + stars * 5 + Math.floor(fare / 10);
     profile.cash += fare;
     profile.totalEarned += fare;
     profile.completedRides += 1;
@@ -1223,11 +1254,12 @@ function checkMissionProgress() {
     const byeHi = wasCustom
       ? `मिशन पूरा! ${fare} रुपये मिले!`
       : `धन्यवाद भैया! ये लीजिए आपका किराया ${fare} रुपये!`;
-    appendChatMessage(wasCustom ? wasCustom.titleEn : "Passenger", `Mission complete! Earned ₹${fare}!`, "peer");
+    appendChatMessage(wasCustom ? wasCustom.titleEn : "Passenger", `Mission complete! ${starStr} Earned ₹${fare}!`, "peer");
     speechService.speak(byeHi, { role: "peer", preferHindi: true });
+    const bonusTxt = comfortBonus > 0 ? ` (+₹${comfortBonus} smooth bonus)` : "";
     const msg = leveledUp
-      ? [`+₹${fare} • ★★★★★ • Level Up to Lv.${profile.level}!`, `₹${fare} मिले • अब लेवल ${profile.level}!`]
-      : [`+₹${fare} • ★★★★★ (+${xpGain} XP) — Complete!`, `मिशन पूरा! ₹${fare} मिले (+${xpGain} XP)!`];
+      ? [`+₹${fare}${bonusTxt} • ${starStr} • Level Up to Lv.${profile.level}!`, `₹${fare} मिले (${starStr}) • अब लेवल ${profile.level}!`]
+      : [`+₹${fare}${bonusTxt} • ${starStr} (+${xpGain} XP) — Complete!`, `मिशन पूरा! ₹${fare} मिले (${starStr}, +${xpGain} XP)!`];
     showToast("success", msg[0], msg[1]);
   }
 }
@@ -1770,7 +1802,15 @@ function updateGps() {
   const deg = (Math.atan2(dotR, dotF) * 180) / Math.PI;
 
   if (!hasActiveTarget) {
-    gpsTitle.textContent = activeDistrict === "kolar" ? "Kolar Road • Bima Kunj" : "VIP Road • Boat Club";
+    const stops = activeStops();
+    let nearest = stops[0];
+    let bestD = Infinity;
+    for (const s of stops) {
+      const d = Math.hypot(s.x - px, s.z - pz);
+      if (d < bestD) { bestD = d; nearest = s; }
+    }
+    const street = roadNameInd?.textContent || (activeDistrict === "kolar" ? "Kolar Road" : "VIP Road");
+    gpsTitle.textContent = `${street} • ${nearest?.nameEn || "Bhopal"}`;
     gpsDist.textContent = "Set a destination or Start Fare";
     gpsArrow.style.color = "#38bdf8";
     setGpsArrowVisual("arrow", deg);
@@ -1788,12 +1828,13 @@ function updateGps() {
         : deg < -40
           ? fmtBi("↰ Turn left", "↰ बाएं मुड़ें")
           : route.instruction;
-    const distM = Math.max(directDistM, route.totalDistM);
-    const eta = Math.max(1, Math.round(distM / 14));
+    const distM = directDistM < 90 ? directDistM : Math.min(Math.max(directDistM, route.totalDistM), directDistM * 1.45 + 60);
+    const roundedDistM = Math.round(distM);
+    const eta = Math.max(1, Math.round(roundedDistM / 14));
     gpsTitle.textContent = mission
       ? `${mission.stage === "pickup" ? "PICKUP" : "DROP-OFF"} • ${target.nameEn}`
       : `GPS • ${target.nameEn}`;
-    gpsDist.textContent = `${distM} m • ${turnHint} • ~${eta}s`;
+    gpsDist.textContent = `${roundedDistM} m • ${turnHint} • ~${eta}s`;
     gpsArrow.style.color = mission?.stage === "dropoff" ? "#10b981" : mission ? "#f59e0b" : "#38bdf8";
     setGpsArrowVisual(isUTurn ? "uturn" : "arrow", deg);
   }
@@ -2340,16 +2381,27 @@ requestAnimationFrame(animate);
   const steerDir = Math.abs(wheelSteer) > 0.02 ? wheelSteer : keySteer;
 
   if (playerMode === "driving") {
-    const grip = 1 - wet * 0.28;
+    const onAsphalt = activeDistrict === "osm"
+      ? (osmCity ? Math.abs(vehicle.z - osmCity.vipSpawn.z) < 12 || osmCity.getRoadNameAt(vehicle.x, vehicle.z) !== "Bhopal Street" : true)
+      : Math.abs(vehicle.z - 18) < 12 || Math.abs(vehicle.z - 116) < 11 || Math.abs(vehicle.x) < 11 || Math.abs(vehicle.x - 135) < 11 || Math.abs(vehicle.x + 135) < 11;
+    const grip = (1 - wet * 0.28) * (onAsphalt ? 1.0 : 0.72);
+    const topCap = currentSpec.maxSpeed * (1 - wet * 0.12) * (onAsphalt ? 1.0 : 0.58);
+    if (!onAsphalt && Math.abs(vehicle.speed) > 1.5 && mission?.stats) {
+      mission.stats.offroadSec += dt;
+    }
     if (gas && fuel > 0.2) {
       vehicle.speed += currentSpec.accel * grip * dt;
       fuel = Math.max(0.2, fuel - dt * currentSpec.fuelRate);
     } else if (brake) {
       vehicle.speed -= currentSpec.brake * grip * dt;
+      if (Math.abs(vehicle.speed) > 14 && mission?.stats && now - mission.stats.lastBrakeAt > 1200) {
+        mission.stats.lastBrakeAt = now;
+        mission.stats.hardBrakes += 1;
+      }
     } else {
-      vehicle.speed *= Math.pow(wet > 0.2 ? 0.42 : 0.28, dt);
+      vehicle.speed *= Math.pow(onAsphalt ? (wet > 0.2 ? 0.42 : 0.28) : 0.12, dt);
     }
-    vehicle.speed = Math.max(-currentSpec.reverseMax, Math.min(currentSpec.maxSpeed * (1 - wet * 0.12), vehicle.speed));
+    vehicle.speed = Math.max(-currentSpec.reverseMax, Math.min(topCap, vehicle.speed));
 
     if (Math.abs(vehicle.speed) > 0.6) {
       const turnFactor = Math.min(1, Math.abs(vehicle.speed) / 12) * (vehicle.speed >= 0 ? 1 : -1);
@@ -2362,6 +2414,10 @@ requestAnimationFrame(animate);
     window.__lastVehHit = res.hit;
     if (res.hit && Math.abs(vehicle.speed) > 5) {
       cameraManager.addShake(Math.min(0.28, Math.abs(vehicle.speed) * 0.012));
+      if (mission?.stats && now - mission.stats.lastColAt > 1200) {
+        mission.stats.lastColAt = now;
+        mission.stats.collisions += 1;
+      }
     }
     const xLim = activeDistrict === "osm" ? 1800 : CONFIG.worldHalfX;
     const zMin = activeDistrict === "osm" ? -1800 : activeDistrict === "kolar" ? -155 : 4.8;
@@ -2579,7 +2635,7 @@ requestAnimationFrame(animate);
       });
     }
 
-    checkMissionProgress();
+    checkMissionProgress(dt);
     updateGps();
 
     if (carvedMandir?.flag) {

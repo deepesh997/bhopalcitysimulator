@@ -241,11 +241,16 @@ export class CameraManager {
           pz - Math.cos(lookYaw) * 28
         );
       } else if (mode === "PASSENGER") {
-        desiredPos = new THREE.Vector3(px + cosH * 0.45 + sinH * 0.9, 3.0, pz - sinH * 0.45 + cosH * 0.9);
-        desiredLook = new THREE.Vector3(px - sinH * 24 + cosH * 4, 2.3, pz - cosH * 24 - sinH * 4);
+        const pOffX = s.passengerX ?? 0.45;
+        const pOffY = s.passengerY ?? 3.0;
+        const pOffZ = s.passengerZ ?? -0.9;
+        desiredPos = new THREE.Vector3(px + cosH * pOffX - sinH * pOffZ, pOffY, pz - sinH * pOffX - cosH * pOffZ);
+        desiredLook = new THREE.Vector3(px - sinH * 24 + cosH * 4, pOffY - 0.55, pz - cosH * 24 - sinH * 4);
       } else if (mode === "BONNET") {
-        desiredPos = new THREE.Vector3(px - sinH * 2.1, 2.15 + this.bumpY * 0.25, pz - cosH * 2.1);
-        desiredLook = new THREE.Vector3(px - sinH * 30, 1.85, pz - cosH * 30);
+        const bY = s.bonnetY ?? 2.15;
+        const bZ = s.bonnetZ ?? 2.1;
+        desiredPos = new THREE.Vector3(px - sinH * bZ, bY + this.bumpY * 0.25, pz - cosH * bZ);
+        desiredLook = new THREE.Vector3(px - sinH * 30, bY - 0.3, pz - cosH * 30);
       } else if (mode === "REAR") {
         desiredPos = new THREE.Vector3(px - sinH * (s.camBack * 0.85), s.camHeight * 0.78, pz - cosH * (s.camBack * 0.85));
         desiredLook = new THREE.Vector3(px + sinH * 14, 1.9, pz + cosH * 14);
