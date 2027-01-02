@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { createTextTexture } from "./textures.js";
 import { loadDracoGlb } from "./assetLoader.js";
-import { buildHeroTirrii } from "./tirriiModel.js?v=tirrii3d3";
+import { buildHeroTirrii } from "./tirriiModel.js?v=tirri4";
 import { buildKitVehicle } from "./kit3d/wheelsAndBuild.js?v=bike1";
 
 const texLoader = new THREE.TextureLoader();
@@ -68,20 +68,20 @@ export const VEHICLE_SPECS = [
     id: "tirrii",
     nameEn: "Tirrii (E-Rickshaw)",
     nameHi: "टिर्री (ई-रिक्शा)",
-    plate: "MP 04 ER 0812",
-    badge: "Bhopal 6-Seater • Long Auto",
-    maxSpeed: 24,     // ~35 km/h realistic e-rickshaw limit
-    reverseMax: 9,
-    accel: 18,
+    plate: "MP 04 ER 2027",
+    badge: "Bhopal EV • 25 km/h",
+    maxSpeed: 16.9,   // ~25 km/h realistic Bhopali e-rickshaw limit
+    reverseMax: 4.1,  // ~6 km/h reverse speed
+    accel: 16,
     brake: 32,
-    turnRate: 2.1,
-    leanMax: 0.06,
+    turnRate: 2.25,
+    leanMax: 0.065,
     bounceAmp: 0.032,
-    colRadius: 2.9,
-    camBack: 8.2,
-    camHeight: 4.2,
-    driverY: 3.25,
-    driverZ: -1.65,
+    colRadius: 2.75,
+    camBack: 7.3,
+    camHeight: 3.7,
+    driverY: 3.05,
+    driverZ: 0.45,
     fuelRate: 0.08,
     speedScale: 1.48,
     baseFreq: 86,

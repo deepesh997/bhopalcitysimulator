@@ -17,24 +17,52 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CONFIG, STOPS, loadProfile, saveProfile } from "./config.js?v=big1";
-import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js?v=kit1";
+import { buildWorld, buildAutoRickshaw, buildNpcVehicle, buildPassengerNpc, buildPlayerCharacter, buildUserAvatar, setAvatarLabel, buildMotuCharacter, buildPatluCharacter } from "./world.js?v=env2";
 import { buildBigBhopalExtension } from "./bigBhopalExtension.js?v=big2";
+import { buildExpandedBhopalLandmarks } from "./bhopalLandmarks.js";
+import { buildBhopalRoadDetails } from "./bhopalRoadDetails.js?v=env3";
+import { buildBhopalVegetation } from "./bhopalVegetation.js?v=env3";
+import { buildBhopalIndianProps } from "./bhopalIndianProps.js?v=env3";
+import { initAssetLoaders } from "./assetLoader.js?v=env2";
+import { WorldManager } from "./managers/WorldManager.js";
+import { PhysicsManager } from "./managers/PhysicsManager.js";
+import { RoadManager } from "./managers/RoadManager.js";
+import { SaveManager } from "./managers/SaveManager.js";
+import { EconomyManager } from "./managers/EconomyManager.js";
+import { TimeManager } from "./managers/TimeManager.js";
+import { WeatherManager } from "./managers/WeatherManager.js";
+import { AudioManager } from "./managers/AudioManager.js";
+import { PerformanceManager } from "./managers/PerformanceManager.js";
+import { TirriVehicle } from "./managers/TirriVehicle.js";
+import { VehicleManager } from "./managers/VehicleManager.js";
+import { TrafficManager } from "./managers/TrafficManager.js";
+import { PedestrianManager } from "./managers/PedestrianManager.js";
+import { PassengerManager } from "./managers/PassengerManager.js";
+import { CAMERA_MODES as MANAGER_CAMERA_MODES, CameraManager } from "./managers/CameraManager.js?v=cam5";
+import { NavigationManager } from "./managers/NavigationManager.js?v=nav2";
+import { MissionManager } from "./managers/MissionManager.js";
+import { EffectsManager } from "./managers/EffectsManager.js?v=fx1";
+import { UIManager } from "./managers/UIManager.js";
+import { LightingManager } from "./managers/LightingManager.js";
+import { EnvironmentManager } from "./managers/EnvironmentManager.js?v=skyfix1";
+import { createGodRaysPass, updateGodRaysPass } from "./managers/GodRaysPass.js";
+import { createCinematicPass, updateCinematicPass } from "./managers/CinematicPass.js?v=cam5";
 import { buildBhopalStreetEnhancements } from "./bhopalStreetDetail.js?v=ma1";
 import { buildCarvedMandir, buildFloatingLakeFlowers } from "./mandirWaterArt.js?v=art1";
 import { buildOsmBhopalCity } from "./osmCityBuilder.js?v=kit1";
-import { createTextTexture } from "./textures.js?v=kit1";
+import { createTextTexture } from "./textures.js?v=env2";
 import { MultiplayerService } from "./multiplayerService.js?v=motu2";
-import { TimeService } from "./timeService.js";
-import { WeatherService } from "./weatherService.js";
+import { TimeService } from "./timeService.js?v=env2";
+import { WeatherService } from "./weatherService.js?v=env2";
 import { AudioService } from "./audioService.js?v=kit1";
 import { SpeechService } from "./speechService.js?v=motu2";
 import { OpenFreeMapService } from "./openFreeMapService.js?v=osm1";
 import { ROAD_NODES, ROAD_EDGES, MAP_POIS, computeRoute } from "./roadGraph.js?v=big1";
 import { KOLAR_NODES, KOLAR_EDGES, KOLAR_STOPS, KOLAR_POIS, computeKolarRoute } from "./kolarRoadGraph.js";
 import { buildKolarWorld } from "./kolarMap.js";
-import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=bike1";
+import { VEHICLE_SPECS, getVehicleSpec, buildVehicleMesh } from "./vehicles.js?v=cam5";
 import { solveTwoBoneIK, applyWalkGait } from "./ikSolver.js";
-import { CharacterController } from "./CharacterController.js";
+import { CharacterController } from "./CharacterController.js?v=char4";
 import { attachRocketboxHuman, ROCKETBOX_CAST } from "./rocketboxPeople.js?v=walk1";
 import { U as KIT_U, lightSigns as kitLightSigns } from "./kit3d/kit.js";
 import { buildKitStreetLife } from "./kit3d/streetFoodAndHouses.js?v=kit4";
@@ -189,6 +217,11 @@ const settingsCloseBtn = $("settings-close-btn");
 const gfxSelect = $("gfx-select");
 const audioToggle = $("audio-toggle");
 const resetBtn = $("reset-btn");
+const camShakeToggle = $("cam-shake-toggle");
+const headBobToggle = $("head-bob-toggle");
+const dynFovToggle = $("dyn-fov-toggle");
+const motionBlurToggle = $("motion-blur-toggle");
+const dofToggle = $("dof-toggle");
 const weatherDetail = $("weather-detail");
 const perfDetail = $("perf-detail");
 
@@ -252,6 +285,8 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.02;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+initAssetLoaders(renderer);
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xd9e8f5, 0.0016);
@@ -268,6 +303,8 @@ const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerH
 let useComposer = true;
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
+const godRaysPass = createGodRaysPass();
+composer.addPass(godRaysPass);
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
   0.22, // Subtle cinematic strength (no washed-out glare)
@@ -275,6 +312,8 @@ const bloomPass = new UnrealBloomPass(
   0.94  // Selective threshold: only headlights, streetlamps, signals & sun glint bloom
 );
 composer.addPass(bloomPass);
+const cinematicPass = createCinematicPass();
+composer.addPass(cinematicPass);
 composer.addPass(new OutputPass());
 
 const hemi = new THREE.HemisphereLight(0xffe8c8, 0x4b4235, 1.05);
@@ -296,8 +335,34 @@ scene.add(sun);
 scene.add(sun.target);
 
 const { lake, waterTex, waterMat, skyDome, sunDisc, lampBulbs, lampLights, lampCones, coneMat, boats, signals, colliders, clouds } = buildWorld(scene);
+const worldManager = new WorldManager(scene);
+const physicsManager = new PhysicsManager(48);
+const roadManager = new RoadManager();
+const navigationManager = new NavigationManager(roadManager, scene);
+const saveManager = new SaveManager();
+const economyManager = new EconomyManager(saveManager);
+const timeManager = new TimeManager(timeService);
+const weatherManager = new WeatherManager(weatherService);
+const audioManager = new AudioManager();
+const performanceManager = new PerformanceManager(renderer, camera);
+const tirriVehicle = new TirriVehicle();
+const vehicleManager = new VehicleManager();
+const trafficManager = new TrafficManager();
+const pedestrianManager = new PedestrianManager();
+const passengerManager = new PassengerManager(economyManager, roadManager);
+const cameraManager = new CameraManager(camera, physicsManager);
+const missionManager = new MissionManager(economyManager);
+const uiManager = new UIManager(profile);
+const lightingManager = new LightingManager({ renderer, scene, sun, hemi, sunDisc, bloomPass, godRaysPass, lampBulbs, lampLights, coneMat });
+
 buildBigBhopalExtension(scene, colliders);
+buildExpandedBhopalLandmarks(scene, colliders, worldManager);
+const { roadBumps } = buildBhopalRoadDetails(scene, colliders, worldManager);
+const bhopalVegetation = buildBhopalVegetation(scene);
+buildBhopalIndianProps(scene, worldManager);
+physicsManager.setColliders(colliders);
 const streetEnhancements = buildBhopalStreetEnhancements(scene, colliders);
+physicsManager.setColliders(colliders);
 buildKitStreetLife(scene);
 buildKitShopsAndTowers(scene);
 buildBhopalNewYearDecor(scene);
@@ -305,7 +370,41 @@ const fireworks2027 = createFireworksSystem(scene);
 const kitBits = new Bits(scene, 420);
 const kitSkids = new Skids(scene, 700);
 const carvedMandir = buildCarvedMandir(34, 42, colliders);
+physicsManager.setColliders(colliders);
 scene.add(carvedMandir.group);
+const environmentManager = new EnvironmentManager({
+  scene,
+  skyDome,
+  waterMat,
+  roadMeshes: [],
+  timeManager,
+  weatherManager,
+  lightingManager,
+});
+const effectsManager = new EffectsManager(scene, { kitBits, kitSkids, fireworks: fireworks2027 });
+window.__bhopalManagers = {
+  worldManager,
+  physicsManager,
+  roadManager,
+  navigationManager,
+  saveManager,
+  economyManager,
+  timeManager,
+  weatherManager,
+  audioManager,
+  performanceManager,
+  tirriVehicle,
+  vehicleManager,
+  trafficManager,
+  pedestrianManager,
+  passengerManager,
+  cameraManager,
+  missionManager,
+  effectsManager,
+  uiManager,
+  lightingManager,
+  environmentManager,
+};
 const lakeFlowers = buildFloatingLakeFlowers();
 scene.add(lakeFlowers.group);
 // Snapshot Upper Lake / VIP Road + Big Bhopal extension (keeping shared skyDome, sunDisc, lights & clouds visible in both districts!)
@@ -624,16 +723,13 @@ const toonPairs = [
 ];
 let lastToonDialogueAt = 0;
 
-// --- Player's custom avatar ("Deepesh • दीपेश") wrapped in modular CharacterController ---
+// --- Player's rigged Indian male character ("Deepesh • दीपेश") via public/models/characters/player.glb ---
 const playerMesh = buildUserAvatar();
-const playerRocketbox = attachRocketboxHuman(playerMesh, "arjun", { scale: 1.65 });
 const characterCtrl = new CharacterController(playerMesh);
+characterCtrl.tryLoadGlb("./public/models/characters/player.glb");
 const human = characterCtrl; // Keep compatible x/z/heading reference across GPS, minimap & greetings
 characterCtrl.root.visible = false;
 scene.add(characterCtrl.root);
-// Load rigged Soldier.glb humanoid character (Idle / Walk / Run skeletal animations)
-// Procedural articulated character with photo-matched face & formal attire is used directly
-// (skip 404 probe for optional external hero-character.glb)
 
 // Mounted rider clone clearly visible riding/driving ALL vehicles!
 const riderMesh = buildUserAvatar();
@@ -936,7 +1032,8 @@ function updateSignalsAndTraffic(elapsedSec, dt, weatherMult) {
 // --- Solid Collision Resolver ---
 function resolveCollisions(x, z, radius, includeParkedAuto = false, includeNpcVehicles = true) {
   let rx = x, rz = z, hit = false;
-  for (const box of activeColliders()) {
+  const nearbyBoxes = activeDistrict === "vip" ? physicsManager.queryNearby(rx, rz, radius + 16) : activeColliders();
+  for (const box of nearbyBoxes) {
     const cx = Math.max(box.minX, Math.min(rx, box.maxX));
     const cz = Math.max(box.minZ, Math.min(rz, box.maxZ));
     const dx = rx - cx, dz = rz - cz;
@@ -1184,90 +1281,126 @@ function checkMissionProgress() {
 }
 
 // --- Mode, Camera, Map & Environment Sync ---
+function findSafeExitPos() {
+  const candidates = [
+    [vehicle.x + Math.cos(vehicle.heading) * 4.2, vehicle.z - Math.sin(vehicle.heading) * 4.2],
+    [vehicle.x - Math.cos(vehicle.heading) * 4.2, vehicle.z + Math.sin(vehicle.heading) * 4.2],
+    [vehicle.x + Math.sin(vehicle.heading) * 5.0, vehicle.z + Math.cos(vehicle.heading) * 5.0],
+  ];
+  for (const [cx, cz] of candidates) {
+    const res = resolveCollisions(cx, cz, 0.9, false, true);
+    if (!res.hit) return { x: res.x, z: res.z };
+  }
+  return { x: candidates[0][0], z: candidates[0][1] };
+}
+
+function handleContextInteract() {
+  if (playerMode === "walking") {
+    const distToVeh = Math.hypot(human.x - vehicle.x, human.z - vehicle.z);
+    if (distToVeh < 14) {
+      togglePlayerMode();
+      return;
+    }
+    const nearbyNpc = cityPlayers.find((p) => Math.hypot(p.x - human.x, p.z - human.z) < 9.5);
+    if (nearbyNpc) {
+      characterCtrl.triggerGesture("talk_npc", 1.8);
+      const npcName = nearbyNpc.name || nearbyNpc.nameEn || "Bhopal Resident";
+      const greetings = [
+        ["Namaste! Enjoying Bhopal Lake?", "नमस्ते! भोपाल झील का मज़ा ले रहे हैं?"],
+        ["Chai & Poha ahead at VIP Road!", "आगे वीआईपी रोड पर गरमा-गरम चाय-पोहा है!"],
+        ["Bada Talab looks amazing today!", "आज बड़ा तालाब बहुत सुंदर लग रहा है!"],
+      ];
+      const [en, hi] = greetings[Math.floor(Math.random() * greetings.length)];
+      showToast("info", `${npcName}: ${en}`, `${npcName}: ${hi}`);
+      appendChatMessage(npcName, en, "peer");
+      return;
+    }
+  }
+  togglePlayerMode();
+}
+
 function togglePlayerMode() {
   if (playerMode === "driving") {
     playerMode = "walking";
     riderMesh.visible = false;
-    human.x = vehicle.x + Math.cos(vehicle.heading) * 4.2;
-    human.z = vehicle.z - Math.sin(vehicle.heading) * 4.2;
+    const exitPos = findSafeExitPos();
+    human.x = exitPos.x;
+    human.z = exitPos.z;
     human.heading = vehicle.heading;
     vehicle.speed = 0;
     characterCtrl.root.position.set(human.x, human.y, human.z);
     characterCtrl.root.visible = true;
-    showToast("info", "On foot! WASD walk • Shift run • Space jump • X crouch • F board", "पैदल मोड! Space कूदें • X झुकें • F बैठें");
+    characterCtrl.triggerGesture(currentVehicleId === "tirri" ? "exit_tirri" : "exit_car", 0.5);
+    showToast("info", "On foot! WASD walk • Shift sprint • Space jump • X crouch • E/F board", "पैदल मोड! Space कूदें • X झुकें • E/F बैठें");
   } else {
     if (Math.hypot(human.x - vehicle.x, human.z - vehicle.z) > 16) {
       human.x = vehicle.x + 3.5; human.z = vehicle.z;
     }
     playerMode = "driving";
     characterCtrl.root.visible = false;
-    showToast("info", "Boarded Auto-Rickshaw!", "आप ऑटो-रिक्शा में बैठ गए!");
+    if (!mission && jobText) jobText.textContent = fmtBi("Tap Start Fare for a passenger", "यात्री के लिए Start दबाएं");
+    showToast("info", `Boarded ${currentSpec.nameEn || "Vehicle"}!`, "आप वाहन में बैठ गए!");
   }
   updateModeUI();
 }
 
 function cycleCamera() {
-  camModeIdx = (camModeIdx + 1) % CAMERA_MODES.length;
-  const label = CAMERA_MODES[camModeIdx];
+  const label = cameraManager.cycleMode();
+  camModeIdx = cameraManager.modeIdx;
   camBtn.innerHTML = `Cam<br/><span>${label}</span>`;
   camInd.textContent = label;
 }
 
+// Mouse free-look drag on 3D canvas
+let _camDrag = false;
+let _camPrevX = 0;
+let _camPrevY = 0;
+canvas.addEventListener("pointerdown", (e) => {
+  if (!started) return;
+  _camDrag = true;
+  _camPrevX = e.clientX;
+  _camPrevY = e.clientY;
+  cameraManager.isDragging = true;
+});
+window.addEventListener("pointermove", (e) => {
+  if (!_camDrag) return;
+  cameraManager.onPointerDrag(e.clientX - _camPrevX, e.clientY - _camPrevY);
+  _camPrevX = e.clientX;
+  _camPrevY = e.clientY;
+});
+window.addEventListener("pointerup", () => {
+  _camDrag = false;
+  cameraManager.isDragging = false;
+});
+canvas.addEventListener("wheel", (e) => {
+  if (!started) return;
+  cameraManager.onWheelZoom(e.deltaY);
+}, { passive: true });
+
+// Wire Camera Accessibility Toggles in Settings
+const camToggleBindings = [
+  [camShakeToggle, "cameraShake"],
+  [headBobToggle, "headBob"],
+  [dynFovToggle, "dynamicFov"],
+  [motionBlurToggle, "motionBlur"],
+  [dofToggle, "depthOfField"],
+];
+for (const [el, key] of camToggleBindings) {
+  if (!el) continue;
+  el.checked = Boolean(cameraManager.settings[key]);
+  el.addEventListener("change", () => {
+    cameraManager.settings[key] = el.checked;
+    cameraManager.saveSettings();
+  });
+}
+
 function applyEnvironment() {
-  const t = timeService.getCurrentState();
-  const w = weatherService.getEffectiveState();
-
-  skyDome.material.uniforms.topColor.value.setHex(t.topColor);
-  skyDome.material.uniforms.midColor.value.setHex(t.midColor);
-  skyDome.material.uniforms.horizonColor.value.setHex(t.horizonColor);
-  scene.fog.color.setHex(t.fogColor);
-  scene.fog.density = Math.max(t.isNight ? 0.0024 : 0.0014, w.fogDensity);
-
-  sun.position.set(t.sunPos[0], t.sunPos[1], t.sunPos[2]);
-  sun.color.setHex(t.sunColor);
-  sun.intensity = t.sunIntensity * (w.rainIntensity > 0.3 ? 0.55 : 1.0);
-  hemi.intensity = t.hemiIntensity;
-  sunDisc.position.set(t.sunPos[0] * 1.35, t.sunPos[1] * 1.15, t.sunPos[2] * 1.35);
-  sunDisc.visible = !t.isNight && w.cloudCover < 85;
-
-  for (const bm of lampBulbs) bm.emissiveIntensity = t.lampIntensity;
-  if (lampLights) {
-    const ptInt = t.lampsOn ? (t.isNight ? 48 : 22) : 0;
-    for (const pt of lampLights) pt.intensity = ptInt;
-  }
-  if (coneMat) {
-    coneMat.opacity = t.lampsOn ? (t.isNight ? 0.11 : 0.05) : 0.0;
-  }
-  if (autoMesh.userData.headBeam) {
-    autoMesh.userData.headBeam.intensity = t.lampsOn ? (t.isNight ? 4.2 : 1.6) : 0.08;
-  }
-  if (autoMesh.userData.beamPoolMat) {
-    autoMesh.userData.beamPoolMat.opacity = t.lampsOn ? (t.isNight ? 0.16 : 0.06) : 0.0;
-  }
-  // Dynamic exposure & selective bloom tuned for crisp Day vs warm glowing Night
-  renderer.toneMappingExposure = t.isNight ? 1.18 : t.phase === "golden" ? 1.06 : 0.98;
-  if (useComposer) {
-    bloomPass.strength = t.isNight ? 0.30 : t.phase === "golden" ? 0.22 : 0.14;
-  }
-
-  // Progressive wet road darkening & specular reflection + custom water shader sync
-  const wet = w.wetness || 0;
-  for (const rm of roadMeshes) {
-    rm.material.roughness = 0.94 - wet * 0.62;
-    rm.material.metalness = 0.04 + wet * 0.48;
-  }
-  if (waterMat) {
-    waterMat.uniforms.uRain.value = w.rainIntensity;
-    waterMat.uniforms.uSunDir.value.set(t.sunPos[0], t.sunPos[1], t.sunPos[2]).normalize();
-    waterMat.uniforms.uSunColor.value.setHex(t.sunColor);
-    waterMat.uniforms.uSkyColor.value.setHex(t.horizonColor);
-    waterMat.uniforms.uFogColor.value.setHex(t.fogColor);
-    waterMat.uniforms.uFogDensity.value = scene.fog.density;
-  }
+  const { t, w } = environmentManager.apply({
+    useComposer,
+    autoMesh,
+    timeSec: performance.now() / 1000,
+  });
   scene.environmentIntensity = t.isNight ? 0.25 : 0.55;
-  KIT_U.uNight.value = t.isNight ? 1 : 0;
-  KIT_U.uWet.value = w.rainIntensity;
-  kitLightSigns();
 
   istClock.textContent = `${t.istLabel} IST`;
   const wIcon = t.isNight && w.icon === "☀️" ? "🌙" : w.icon;
@@ -1575,7 +1708,9 @@ function updateGps() {
   const target = mission ? (mission.stage === "pickup" ? mission.pickup : mission.dropoff) : customWaypoint || activeStops()[0];
   const hasActiveTarget = Boolean(mission || customWaypoint);
 
-  const route = activeRoute(px, pz, target.x, target.z);
+  const route = activeDistrict === "vip"
+    ? navigationManager.getRoute(px, pz, target.x, target.z, hasActiveTarget)
+    : activeRoute(px, pz, target.x, target.z);
   if (roadNameInd) {
     roadNameInd.textContent = (activeDistrict === "osm" && osmCity)
       ? osmCity.getRoadNameAt(px, pz)
@@ -1608,11 +1743,11 @@ function updateGps() {
     gpsArrow.style.color = "#10b981";
   } else {
     const turnHint = Math.abs(deg) > 125
-      ? "↩ Make a U-turn"
+      ? fmtBi("↩ U-turn", "↩ यू-टर्न लें")
       : deg > 40
-        ? "↱ Turn right"
+        ? fmtBi("↱ Turn right", "↱ दाएं मुड़ें")
         : deg < -40
-          ? "↰ Turn left"
+          ? fmtBi("↰ Turn left", "↰ बाएं मुड़ें")
           : route.instruction;
     const distM = Math.max(directDistM, route.totalDistM);
     const eta = Math.max(1, Math.round(distM / 14));
@@ -1708,9 +1843,9 @@ window.addEventListener("keydown", (e) => {
     jumpQueued = true;
   }
   if (e.code === "KeyH" && playerMode === "driving") audioService.playHorn();
-  if (e.code === "KeyF" || e.code === "KeyE") togglePlayerMode();
-  if (e.code === "KeyC") cycleCamera();
-  if (e.code === "KeyV") { garageModal.classList.toggle("hidden"); mapModal.classList.add("hidden"); settingsModal.classList.add("hidden"); }
+  if (e.code === "KeyF" || e.code === "KeyE") handleContextInteract();
+  if (e.code === "KeyC" || e.code === "KeyV") cycleCamera();
+  if (e.code === "KeyG") { garageModal.classList.toggle("hidden"); mapModal.classList.add("hidden"); settingsModal.classList.add("hidden"); }
   if (e.code === "KeyM") { toggleMapModal(); garageModal.classList.add("hidden"); settingsModal.classList.add("hidden"); }
   if (e.code === "KeyT") { e.preventDefault(); toggleChatPanel(); }
   if (e.code === "Escape") { mapModal.classList.add("hidden"); garageModal.classList.add("hidden"); settingsModal.classList.add("hidden"); toggleChatPanel(false); }
@@ -1935,21 +2070,16 @@ langBtn.addEventListener("click", () => {
 audioToggle.addEventListener("change", () => audioService.setMuted(!audioToggle.checked));
 gfxSelect.addEventListener("change", () => {
   const q = gfxSelect.value;
-  if (q === "low") {
-    renderer.setPixelRatio(1);
-    renderer.shadowMap.enabled = false;
-    useComposer = false;
-  } else if (q === "medium") {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.shadowMap.enabled = true;
-    useComposer = true;
-    bloomPass.strength = 0.16;
-  } else {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = true;
-    useComposer = true;
-    bloomPass.strength = 0.26;
-  }
+  performanceManager.setQuality(q, {
+    composerPass: bloomPass,
+    godRaysPass,
+    rainPoints: rainSystem,
+    sunLight: sun,
+  });
+  effectsManager.setQuality(q);
+  useComposer = q !== "low";
+  if (q === "medium") bloomPass.strength = 0.16;
+  if (q === "high") bloomPass.strength = 0.26;
   showToast("info", `Graphics: ${q.toUpperCase()}`, `ग्राफ़िक्स: ${q.toUpperCase()}`);
 });
 
@@ -1994,6 +2124,45 @@ function animate(now) {
   const tNow = timeService.getCurrentState();
   const fwAnchorX = started ? (playerMode === "driving" ? vehicle.x : human.x) : 0;
   const fwAnchorZ = started ? (playerMode === "driving" ? vehicle.z : human.z) : 0;
+  worldManager.updateStreaming(fwAnchorX, fwAnchorZ);
+  bhopalVegetation.update(elapsedSec, wState.windSpeedKmh || 10);
+  environmentManager.updateTimeUniform(elapsedSec, fwAnchorX, fwAnchorZ);
+  effectsManager.update(dt, {
+    elapsedSec,
+    px: fwAnchorX,
+    pz: fwAnchorZ,
+    playerMode,
+    vehicle,
+    vehicleId: currentVehicleId,
+    vehicleHit: Boolean(window.__lastVehHit),
+    humanSpeed: Math.abs(characterCtrl.currentSpeed || 0),
+    humanGrounded: characterCtrl.grounded,
+    isNight: tNow.isNight,
+    rainIntensity: wState.rainIntensity,
+    wetness: wet,
+    windSpeedKmh: wState.windSpeedKmh || 10,
+    tempC: wState.tempC || 26,
+  });
+  lightingManager.followPlayer(fwAnchorX, fwAnchorZ);
+  lightingManager.stepWeatherLightning(dt, Boolean(wState.thunder));
+  updateGodRaysPass(godRaysPass, camera, sunDisc.position, {
+    isNight: tNow.isNight,
+    rainIntensity: wState.rainIntensity,
+    fogDensity: scene.fog.density,
+  });
+  updateCinematicPass(cinematicPass, {
+    elapsedSec,
+    kmh: playerMode === "driving" ? Math.round(Math.abs(vehicle.speed) * currentSpec.speedScale) : 0,
+    rainIntensity: wState.rainIntensity,
+    settings: cameraManager.settings,
+    quality: performanceManager.quality,
+  });
+  if (playerMode === "driving" && (currentVehicleId === "tirri" || currentVehicleId === "tirrii")) {
+    const throttleOn = keys.has("KeyW") || keys.has("ArrowUp") || touch.gas;
+    const brakeOn = keys.has("KeyS") || keys.has("ArrowDown") || touch.brake;
+    const ev = tirriVehicle.step(dt, vehicle.speed, throttleOn, brakeOn, vehicle.x, vehicle.z);
+    fuel = ev.battery;
+  }
   fireworks2027.update(dt, tNow.isNight, fwAnchorX, fwAnchorZ);
   if (nyCountdownEl && !nyModal?.classList.contains("hidden")) {
     nyCountdownEl.textContent = getNewYearCountdownIST().label;
@@ -2085,6 +2254,10 @@ function animate(now) {
     vehicle.x += -Math.sin(vehicle.heading) * vehicle.speed * dt;
     vehicle.z += -Math.cos(vehicle.heading) * vehicle.speed * dt;
     const res = resolveCollisions(vehicle.x, vehicle.z, currentSpec.colRadius, false, true);
+    window.__lastVehHit = res.hit;
+    if (res.hit && Math.abs(vehicle.speed) > 5) {
+      cameraManager.addShake(Math.min(0.28, Math.abs(vehicle.speed) * 0.012));
+    }
     const xLim = activeDistrict === "osm" ? 1800 : CONFIG.worldHalfX;
     const zMin = activeDistrict === "osm" ? -1800 : activeDistrict === "kolar" ? -155 : 4.8;
     const zMax = activeDistrict === "osm" ? 1800 : activeDistrict === "kolar" ? 155 : CONFIG.worldMaxZ;
@@ -2097,10 +2270,24 @@ function animate(now) {
 
     const targetLean = steerDir * Math.min(1, Math.abs(vehicle.speed) / 28) * currentSpec.leanMax;
     vehicle.lean += (targetLean - vehicle.lean) * Math.min(1, dt * 8);
-    const bounce = Math.abs(vehicle.speed) > 1 ? Math.sin(elapsedSec * 18) * currentSpec.bounceAmp : 0;
+    let bumpOffset = 0;
+    if (Math.abs(vehicle.speed) > 1.5 && roadBumps) {
+      for (let bi = 0; bi < roadBumps.length; bi++) {
+        const rb = roadBumps[bi];
+        const d = Math.hypot(vehicle.x - rb.x, vehicle.z - rb.z);
+        if (d < rb.radius) {
+          bumpOffset = (rb.kind === "pothole" ? -1 : 1) * rb.strength * Math.sin((1 - d / rb.radius) * Math.PI);
+          break;
+        }
+      }
+    }
+    cameraManager.setBump(bumpOffset);
+    if (Math.abs(bumpOffset) > 0.08) cameraManager.addShake(0.08);
+    const bounce = (Math.abs(vehicle.speed) > 1 ? Math.sin(elapsedSec * 18) * currentSpec.bounceAmp : 0) + bumpOffset;
     autoMesh.position.set(vehicle.x, 0.3 + bounce, vehicle.z);
     autoMesh.rotation.y = vehicle.heading;
     autoMesh.rotation.z = vehicle.lean;
+    autoMesh.rotation.x = bumpOffset * 0.25;
     // Reactive brake lights glow brighter when braking or reversing
     if (autoMesh.userData.brakeMats) {
       const braking = brake || vehicle.speed < -0.5;
@@ -2179,86 +2366,78 @@ function animate(now) {
       speedVal.textContent = String(kmh);
       gearVal.textContent = vehicle.speed < -0.5 ? "R" : kmh < 2 ? "N" : kmh < 20 ? "1" : kmh < 42 ? "2" : kmh < 72 ? "3" : "4";
 
-      const mode = CAMERA_MODES[camModeIdx];
-      const sinH = Math.sin(vehicle.heading), cosH = Math.cos(vehicle.heading);
-    // Rider visible in CHASE/REAR/ORBIT on vehicles without built-in kit3d driver; hidden in 1st-person & walking mode
-    const hasKitDriver = ["auto", "scooter", "bike", "hatchback", "sedan", "suv", "police"].includes(currentVehicleId);
-    riderMesh.visible = playerMode === "driving" && !hasKitDriver && mode !== "DRIVER" && mode !== "DASH";
-    if (riderMesh.visible) {
-      riderRocketbox.update(dt, 0, "sit");
-    }
-    // Tyre smoke & skid marks when braking hard or cornering fast
-    const skidAmt = playerMode === "driving" && ((brake && kmh > 18) || (Math.abs(steerDir) > 0.5 && kmh > 34)) ? 0.75 : 0;
-    kitSkids.mark("rearL", vehicle.x - Math.cos(vehicle.heading) * 1.1, vehicle.z + Math.sin(vehicle.heading) * 1.1, skidAmt);
-    kitSkids.mark("rearR", vehicle.x + Math.cos(vehicle.heading) * 1.1, vehicle.z - Math.sin(vehicle.heading) * 1.1, skidAmt);
-    if (skidAmt > 0.1 && Math.random() < 0.45) {
-      kitBits.puff(vehicle.x + sinH * 1.5, 0.25, vehicle.z + cosH * 1.5, 2, [0.8, 0.82, 0.85], 0.55, 1.4, 0.28, 0.75);
-    }
-    kitBits.update(dt, window.innerHeight);
-    if (riderMesh.visible && riderMesh.userData.headGroup) {
-      // Natural head turn into corners + subtle breathing nod
-      riderMesh.userData.headGroup.rotation.y = steerDir * 0.24;
-      riderMesh.userData.headGroup.rotation.x = Math.sin(elapsedSec * 1.6) * 0.025;
-    }
-      if (mode === "DRIVER") {
-        // Unobstructed driver eye-level POV looking clearly down VIP Road with zero canopy/roof bar clipping
-        const forward = currentSpec.driverZ;
-        camera.position.set(vehicle.x - sinH * forward, currentSpec.driverY, vehicle.z - cosH * forward);
-        camera.lookAt(vehicle.x - sinH * 28, currentSpec.driverY - 0.85, vehicle.z - cosH * 28);
-      } else if (mode === "DASH") {
-        camera.position.set(vehicle.x - sinH * (currentSpec.driverZ - 0.25), currentSpec.driverY - 0.2, vehicle.z - cosH * (currentSpec.driverZ - 0.25));
-        camera.lookAt(vehicle.x - sinH * 26, 1.85, vehicle.z - cosH * 26);
-      } else if (mode === "REAR") {
-        camera.position.set(vehicle.x - sinH * (currentSpec.camBack * 0.8), currentSpec.camHeight * 0.72, vehicle.z - cosH * (currentSpec.camBack * 0.8));
-        camera.lookAt(vehicle.x + sinH * 10, 2.0, vehicle.z + cosH * 10);
-      } else if (mode === "ORBIT") {
-        const ot = now * 0.0005;
-        camera.position.set(vehicle.x + Math.cos(ot) * (currentSpec.camBack + 4), currentSpec.camHeight + 1.2, vehicle.z + Math.sin(ot) * (currentSpec.camBack + 4));
-        camera.lookAt(vehicle.x, 1.8, vehicle.z);
-      } else {
-        const pZoom = camera.aspect < 1 ? 1.38 : 1.0;
-        const hZoom = camera.aspect < 1 ? 1.12 : 1.0;
-        // Smooth corner-swinging chase heading (shows side profile & lean into turns)
-        let dh = vehicle.heading - camHeading;
-        while (dh > Math.PI) dh -= Math.PI * 2;
-        while (dh < -Math.PI) dh += Math.PI * 2;
-        camHeading += dh * (1 - Math.exp(-5.5 * dt));
-        const cSin = Math.sin(camHeading), cCos = Math.cos(camHeading);
-
-        // Gentle acceleration squat / braking dive + road micro-suspension feel
-        const accelLag = gas ? 0.38 : brake ? -0.24 : 0;
-        const speedClose = 1 - Math.min(0.1, kmh * 0.0018);
-        const roadBob = Math.sin(elapsedSec * 16) * 0.022 * Math.min(1, kmh / 45);
-        const desiredPos = new THREE.Vector3(
-          vehicle.x + cSin * (currentSpec.camBack * pZoom * speedClose + accelLag),
-          currentSpec.camHeight * hZoom + roadBob,
-          vehicle.z + cCos * (currentSpec.camBack * pZoom * speedClose + accelLag)
-        );
-        camera.position.lerp(desiredPos, 1 - Math.exp(-8.5 * dt));
-
-        // Smoothly lead lookAt slightly into corners
-        const leadSide = steerDir * 1.15;
-        const desiredLook = new THREE.Vector3(
-          vehicle.x - sinH * 11 + cosH * leadSide,
-          1.22 + roadBob * 0.5,
-          vehicle.z - cosH * 11 - sinH * leadSide
-        );
-        if (camLookTarget.lengthSq() === 0) camLookTarget.copy(desiredLook);
-        camLookTarget.lerp(desiredLook, 1 - Math.exp(-10 * dt));
-        camera.lookAt(camLookTarget);
+      const mode = cameraManager.mode;
+      // Hide clutter in PHOTO mode for clean screenshots
+      for (const el of [walletCard, radioMini, gpsCard, minimapWrap, speedPill]) {
+        if (el) el.classList.toggle("hidden", mode === "PHOTO");
       }
-      // Subtle, focused FOV response
-      const targetFov = 53 + Math.min(3.5, kmh * 0.05);
-      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5);
-      camera.updateProjectionMatrix();
+      // Passing large bus camera shake
+      if (npcVehicles && npcVehicles.length) {
+        for (let ni = 0; ni < npcVehicles.length; ni++) {
+          const nv = npcVehicles[ni];
+          if (nv.isBus || (nv.speed && nv.speed > 8)) {
+            const dist = Math.hypot(vehicle.x - nv.mesh.position.x, vehicle.z - nv.mesh.position.z);
+            if (dist < 10.5) {
+              cameraManager.addShake(0.035 * (1 - dist / 10.5));
+            }
+          }
+        }
+      }
+      const sinH = Math.sin(vehicle.heading), cosH = Math.cos(vehicle.heading);
+      const hasKitDriver = ["auto", "scooter", "bike", "hatchback", "sedan", "suv", "police"].includes(currentVehicleId);
+      riderMesh.visible = playerMode === "driving" && !hasKitDriver && mode !== "DRIVER" && mode !== "BONNET";
+      if (riderMesh.visible) {
+        riderRocketbox.update(dt, 0, "sit");
+      }
+      const skidAmt = playerMode === "driving" && ((brake && kmh > 18) || (Math.abs(steerDir) > 0.5 && kmh > 34)) ? 0.75 : 0;
+      kitSkids.mark("rearL", vehicle.x - Math.cos(vehicle.heading) * 1.1, vehicle.z + Math.sin(vehicle.heading) * 1.1, skidAmt);
+      kitSkids.mark("rearR", vehicle.x + Math.cos(vehicle.heading) * 1.1, vehicle.z - Math.sin(vehicle.heading) * 1.1, skidAmt);
+      if (skidAmt > 0.1 && Math.random() < 0.45) {
+        kitBits.puff(vehicle.x + sinH * 1.5, 0.25, vehicle.z + cosH * 1.5, 2, [0.8, 0.82, 0.85], 0.55, 1.4, 0.28, 0.75);
+      }
+      kitBits.update(dt, window.innerHeight);
+      if (riderMesh.visible && riderMesh.userData.headGroup) {
+        riderMesh.userData.headGroup.rotation.y = steerDir * 0.24;
+        riderMesh.userData.headGroup.rotation.x = Math.sin(elapsedSec * 1.6) * 0.025;
+      }
+      if (brake && kmh > 20) cameraManager.addShake(0.05);
+      cameraManager.update(dt, {
+        px: vehicle.x,
+        py: 0.3,
+        pz: vehicle.z,
+        heading: vehicle.heading,
+        speed: vehicle.speed,
+        kmh,
+        steerDir,
+        braking: brake,
+        vehicleId: currentVehicleId,
+        spec: currentSpec,
+        isWalking: false,
+        elapsedSec,
+      });
     } else {
       const sprintNow = keys.has("ShiftLeft") || keys.has("ShiftRight") || walkRunActive;
       const crouchNow = keys.has("KeyX") || keys.has("ControlLeft") || walkCrouchActive;
-      speedVal.textContent = isSwimming ? "SWIM" : crouchNow ? "CROUCH" : sprintNow && Math.abs(characterCtrl.currentSpeed) > 1 ? "RUN" : "WALK";
+      speedVal.textContent = isSwimming ? "SWIM" : crouchNow ? "CROUCH" : sprintNow && Math.abs(characterCtrl.currentSpeed) > 1 ? "SPRINT" : Math.abs(characterCtrl.currentSpeed) > 1 ? "WALK" : "IDLE";
       gearVal.textContent = isSwimming ? "🌊" : crouchNow ? "🧎" : sprintNow ? "🏃" : "👣";
-      playerRocketbox.update(dt, isSwimming ? 10 : Math.abs(characterCtrl.currentSpeed || 0), crouchNow ? "sit" : null);
-      camera.position.lerp(new THREE.Vector3(human.x + Math.sin(human.heading) * 11.5, isSwimming ? 5.2 : 6.2, human.z + Math.cos(human.heading) * 11.5), 1 - Math.pow(0.012, dt));
-      camera.lookAt(human.x - Math.sin(human.heading) * 4, isSwimming ? 0.8 : 2.6, human.z - Math.cos(human.heading) * 4);
+      if (!mission && jobText) {
+        const nearVeh = Math.hypot(human.x - vehicle.x, human.z - vehicle.z) < 11.5;
+        const nearNpc = !nearVeh && cityPlayers.some((p) => Math.hypot(p.x - human.x, p.z - human.z) < 9.5);
+        if (nearVeh) jobText.textContent = fmtBi("Press E to Enter Vehicle", "वाहन में बैठने के लिए E दबाएं");
+        else if (nearNpc) jobText.textContent = fmtBi("Press E to Talk", "बात करने के लिए E दबाएं");
+        else jobText.textContent = fmtBi("Tap Start Fare for a passenger", "यात्री के लिए Start दबाएं");
+      }
+      // CharacterController owns player.glb AnimationMixer (idle/walk/run/crouch/jump)
+      cameraManager.update(dt, {
+        px: human.x,
+        py: human.y,
+        pz: human.z,
+        heading: human.heading,
+        speed: characterCtrl.currentSpeed || 0,
+        isWalking: true,
+        isSwimming,
+        elapsedSec,
+      });
     }
 
     checkMissionProgress();
