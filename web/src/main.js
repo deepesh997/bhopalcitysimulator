@@ -1915,6 +1915,32 @@ if (steerWheelWrap && steerWheelSvg) {
     wheelPointerId = null;
   });
 }
+
+// 3D Landing Website Showcase Tabs & Drag-to-Orbit
+document.querySelectorAll(".web3d-tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    window.__web3dTour = btn.dataset.tour || "lake";
+    document.querySelectorAll(".web3d-tab").forEach((b) => b.classList.toggle("active", b === btn));
+  });
+});
+let web3dDragging = false;
+let web3dLastX = 0;
+let web3dLastY = 0;
+canvas.addEventListener("pointerdown", (e) => {
+  if (started) return;
+  web3dDragging = true;
+  web3dLastX = e.clientX;
+  web3dLastY = e.clientY;
+});
+window.addEventListener("pointermove", (e) => {
+  if (!web3dDragging || started) return;
+  window.__web3dYaw = (window.__web3dYaw || 0) + (e.clientX - web3dLastX) * 0.008;
+  window.__web3dPitch = Math.max(-0.45, Math.min(0.65, (window.__web3dPitch || 0) + (e.clientY - web3dLastY) * 0.004));
+  web3dLastX = e.clientX;
+  web3dLastY = e.clientY;
+});
+window.addEventListener("pointerup", () => { web3dDragging = false; });
+
 window.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
   keys.add(e.code);
@@ -2703,9 +2729,20 @@ requestAnimationFrame(animate);
       rec.group.rotation.y += dh * k;
     }
   } else {
-    const t = now * 0.00022;
-    camera.position.set(Math.cos(t) * 36, 17, 12 + Math.sin(t) * 28);
-    camera.lookAt(0, 3, -6);
+    const tourPresets = {
+      lake: { cx: 0, cz: -14, r: 46, h: 16, lookY: 2.5 },
+      vehicle: { cx: vehicle.x, cz: vehicle.z, r: 10.5, h: 4.2, lookY: 1.6 },
+      city: { cx: 35, cz: 45, r: 62, h: 24, lookY: 4 },
+      promenade: { cx: -24, cz: -4, r: 22, h: 7.5, lookY: 2.2 },
+    };
+    const activeTour = window.__web3dTour || "lake";
+    const tp = tourPresets[activeTour] || tourPresets.lake;
+    const t = now * 0.00022 + (window.__web3dYaw || 0);
+    const desiredX = tp.cx + Math.cos(t) * tp.r;
+    const desiredY = Math.max(2.5, tp.h + (window.__web3dPitch || 0) * 14);
+    const desiredZ = tp.cz + Math.sin(t) * tp.r;
+    camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), 1 - Math.exp(-3.5 * dt));
+    camera.lookAt(tp.cx, tp.lookY, tp.cz);
   }
 
   renderer.info.reset();
