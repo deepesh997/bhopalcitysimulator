@@ -31,7 +31,7 @@ import { SaveManager } from "./managers/SaveManager.js";
 import { EconomyManager } from "./managers/EconomyManager.js";
 import { TimeManager } from "./managers/TimeManager.js";
 import { WeatherManager } from "./managers/WeatherManager.js";
-import { AudioManager } from "./managers/AudioManager.js";
+import { AudioManager } from "./managers/AudioManager.js?v=sp1";
 import { PerformanceManager } from "./managers/PerformanceManager.js";
 import { TirriVehicle } from "./managers/TirriVehicle.js";
 import { VehicleManager } from "./managers/VehicleManager.js";
@@ -1723,6 +1723,20 @@ function renderPoiList(filter = "") {
 }
 renderPoiList();
 
+const GPS_SVGS = {
+  arrow: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg>`,
+  uturn: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>`,
+  arrived: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>`,
+};
+let lastGpsIconMode = "arrow";
+function setGpsArrowVisual(mode, deg = 0) {
+  if (lastGpsIconMode !== mode) {
+    lastGpsIconMode = mode;
+    gpsArrow.innerHTML = GPS_SVGS[mode] || GPS_SVGS.arrow;
+  }
+  gpsArrow.style.transform = mode === "arrow" ? `rotate(${deg.toFixed(1)}deg)` : "rotate(0deg)";
+}
+
 function updateGps() {
   const px = playerMode === "driving" ? vehicle.x : human.x;
   const pz = playerMode === "driving" ? vehicle.z : human.z;
@@ -1753,18 +1767,20 @@ function updateGps() {
   const dotF = (fx * dx + fz * dz) / len;
   const dotR = (rx * dx + rz * dz) / len;
   const deg = (Math.atan2(dotR, dotF) * 180) / Math.PI;
-  gpsArrow.style.transform = `rotate(${deg.toFixed(1)}deg)`;
 
   if (!hasActiveTarget) {
     gpsTitle.textContent = activeDistrict === "kolar" ? "Kolar Road • Bima Kunj" : "VIP Road • Boat Club";
     gpsDist.textContent = "Set a destination or Start Fare";
     gpsArrow.style.color = "#38bdf8";
+    setGpsArrowVisual("arrow", deg);
   } else if (directDistM <= 26) {
     gpsTitle.textContent = `Arrived • ${target.nameEn}`;
     gpsDist.textContent = "You have arrived • आप पहुंच गए";
     gpsArrow.style.color = "#10b981";
+    setGpsArrowVisual("arrived", 0);
   } else {
-    const turnHint = Math.abs(deg) > 125
+    const isUTurn = Math.abs(deg) > 125;
+    const turnHint = isUTurn
       ? fmtBi("↩ U-turn", "↩ यू-टर्न लें")
       : deg > 40
         ? fmtBi("↱ Turn right", "↱ दाएं मुड़ें")
@@ -1778,6 +1794,7 @@ function updateGps() {
       : `GPS • ${target.nameEn}`;
     gpsDist.textContent = `${distM} m • ${turnHint} • ~${eta}s`;
     gpsArrow.style.color = mission?.stage === "dropoff" ? "#10b981" : mission ? "#f59e0b" : "#38bdf8";
+    setGpsArrowVisual(isUTurn ? "uturn" : "arrow", deg);
   }
 
   drawRoadMap(mmCtx, minimap.width, minimap.height, mission || customWaypoint ? target : null, route.points, false);
@@ -1911,6 +1928,7 @@ function startGame() {
 
   started = true;
   audioService.unlock();
+  audioManager.init(camera, scene);
   // Gently hint landscape orientation on mobile devices when supported
   if (screen.orientation && typeof screen.orientation.lock === "function" && window.matchMedia("(pointer: coarse)").matches) {
     screen.orientation.lock("landscape").catch(() => {});
@@ -2089,7 +2107,23 @@ langBtn.addEventListener("click", () => {
   updateModeUI();
   showToast("info", `Language: ${profile.language.toUpperCase()}`, `भाषा: ${profile.language.toUpperCase()}`);
 });
-audioToggle.addEventListener("change", () => audioService.setMuted(!audioToggle.checked));
+audioToggle.addEventListener("change", () => {
+  const muted = !audioToggle.checked;
+  audioService.setMuted(muted);
+  audioManager.setMuted(muted);
+});
+const bindVolSlider = (id, key) => {
+  const el = $(id);
+  if (el) {
+    el.addEventListener("input", () => {
+      audioManager.setVolumes({ [key]: Number(el.value) / 100 });
+    });
+  }
+};
+bindVolSlider("vol-vehicle", "vehicle");
+bindVolSlider("vol-env", "environment");
+bindVolSlider("vol-weather", "weather");
+bindVolSlider("vol-char", "character");
 gfxSelect.addEventListener("change", () => {
   const q = gfxSelect.value;
   performanceManager.setQuality(q, {
@@ -2371,7 +2405,39 @@ function animate(now) {
     autoMesh.rotation.z = 0;
   }
 
-  // Update Audio
+  // Update Spatial 3D Audio + Radio Service
+  const surfaceKind = human.inWater || fwAnchorZ < -48
+    ? "water"
+    : Math.abs(fwAnchorZ - 18) < 10.5 || Math.abs(fwAnchorX) < 10
+      ? "asphalt"
+      : Math.abs(fwAnchorZ - 18) < 14
+        ? "concrete"
+        : Math.abs(fwAnchorX - 60) < 25 && Math.abs(fwAnchorZ - 32) < 20
+          ? "tiles"
+          : wet > 0.35
+            ? "mud"
+            : "grass";
+  audioManager.update(dt, {
+    px: fwAnchorX,
+    pz: fwAnchorZ,
+    playerMode,
+    vehicleId: currentVehicleId,
+    speed: started ? vehicle.speed : 0,
+    isBraking: started && (keys.has("KeyS") || keys.has("ArrowDown") || touch.brake),
+    isSteer: started && (keys.has("KeyA") || keys.has("KeyD") || keys.has("ArrowLeft") || keys.has("ArrowRight") || touch.left || touch.right || Math.abs(wheelAngleDeg) > 4),
+    isReversing: started && vehicle.speed < -0.5,
+    batteryPct: fuel,
+    bumpImpulse: window.__lastVehHit ? 0.8 : 0,
+    cameraMode: cameraManager.mode || cameraMode,
+    rainIntensity: started ? wState.rainIntensity : 0,
+    wetness: wet,
+    windSpeedKmh: wState.windSpeedKmh || 10,
+    npcVehicles,
+    surface: surfaceKind,
+    walkSpeed: Math.abs(characterCtrl.currentSpeed || 0),
+    grounded: characterCtrl.grounded,
+    queryNearby: (x, z, r) => physicsManager.queryNearby(x, z, r),
+  });
   audioService.update(Math.abs(vehicle.speed), started && playerMode === "driving", started ? wState.rainIntensity : 0);
 
   if (beaconGroup.visible) {

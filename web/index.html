@@ -133,7 +133,11 @@
 
     <!-- Top-Center GPS Navigation -->
     <div id="gps-card" class="hud-card hidden">
-      <div id="gps-arrow" class="gps-arrow">▲</div>
+      <div id="gps-arrow" class="gps-arrow" aria-label="Navigation direction">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+          <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/>
+        </svg>
+      </div>
       <div class="gps-info">
         <div id="gps-title" class="gps-title">Boat Club • Upper Lake</div>
         <div id="gps-dist" class="gps-dist">0 m • Via VIP Road</div>
@@ -380,6 +384,18 @@
           <label>Indian Radio Volume
             <input id="music-vol" type="range" min="0" max="100" value="28" style="width:100%;margin-top:4px;" />
           </label>
+          <label>Vehicle &amp; Tirri Audio
+            <input id="vol-vehicle" type="range" min="0" max="100" value="80" style="width:100%;margin-top:4px;" />
+          </label>
+          <label>City &amp; Market Ambience
+            <input id="vol-env" type="range" min="0" max="100" value="70" style="width:100%;margin-top:4px;" />
+          </label>
+          <label>Rain, Wind &amp; Lake Audio
+            <input id="vol-weather" type="range" min="0" max="100" value="75" style="width:100%;margin-top:4px;" />
+          </label>
+          <label>Footsteps &amp; Character
+            <input id="vol-char" type="range" min="0" max="100" value="80" style="width:100%;margin-top:4px;" />
+          </label>
           <button id="reset-btn" class="btn-secondary">↺ Reset Vehicle to Boat Club</button>
           <div class="settings-meta" id="weather-detail">Weather source: Loading...</div>
           <div class="settings-meta" id="perf-detail">Perf: Measuring FPS...</div>
@@ -390,6 +406,6 @@
     <div class="footer-attrib">Map data © OpenStreetMap contributors (ODbL 1.0) • Weather: Open-Meteo</div>
   </div>
 
-  <script type="module" src="./src/main.js?v=ai2"></script>
+  <script type="module" src="./src/main.js?v=sp1"></script>
 </body>
 </html>
