@@ -35,8 +35,8 @@ import { AudioManager } from "./managers/AudioManager.js";
 import { PerformanceManager } from "./managers/PerformanceManager.js";
 import { TirriVehicle } from "./managers/TirriVehicle.js";
 import { VehicleManager } from "./managers/VehicleManager.js";
-import { TrafficManager } from "./managers/TrafficManager.js";
-import { PedestrianManager } from "./managers/PedestrianManager.js";
+import { TrafficManager } from "./managers/TrafficManager.js?v=ai2";
+import { PedestrianManager } from "./managers/PedestrianManager.js?v=ai2";
 import { PassengerManager } from "./managers/PassengerManager.js";
 import { CAMERA_MODES as MANAGER_CAMERA_MODES, CameraManager } from "./managers/CameraManager.js?v=cam5";
 import { NavigationManager } from "./managers/NavigationManager.js?v=map2";
@@ -819,6 +819,7 @@ const cityPlayers = PLAYER_ROSTER.map((p, idx) => {
   const wp = wps[(idx + 1) % wps.length];
   return { ...p, wps, mesh, rocketbox, heading: Math.PI / 2, targetX: wp.x, targetZ: wp.z, pauseTimer: idx * 0.4, walkPhase: idx * 1.1 };
 });
+pedestrianManager.register(cityPlayers);
 
 const MOOD_SHARE_LINES = [
   ["🎆 Happy New Year 2027! Loving the Bhopal lights!", "🎆 नया साल मुबारक 2027! भोपाल की सजावट कमाल है!"],
@@ -834,6 +835,16 @@ function updateCityPlayers(now, dt) {
 
   for (let i = 0; i < cityPlayers.length; i++) {
     const p = cityPlayers[i];
+    const pedAct = pedestrianManager.stepBehaviourAndLod(
+      p, i, dt, px, pz, playerMode === "driving" ? Math.abs(vehicle.speed) : 0
+    );
+    p.mesh.visible = pedAct.visible;
+    if (!pedAct.visible) continue;
+    if (!pedAct.aiActive) {
+      p.mesh.position.set(p.x, 0.3, p.z);
+      p.mesh.rotation.y = p.heading;
+      continue;
+    }
     // Check if another resident is nearby to stop, face each other, gesture with hands, and share moods!
     let partner = null;
     for (let j = 0; j < cityPlayers.length; j++) {
@@ -861,12 +872,23 @@ function updateCityPlayers(now, dt) {
         showToast("info", `${p.nameEn} → ${partner.nameEn}: ${mEn}`, `${p.nameHi} → ${partner.nameHi}: ${mHi}`);
         appendChatMessage(`${p.nameEn} & ${partner.nameEn}`, mEn, "peer");
       }
-    } else if (p.pauseTimer > 0) {
-      p.pauseTimer -= dt;
+    } else if (p.pauseTimer > 0 || (pedAct.state !== "walk" && pedAct.state !== "cross")) {
+      p.pauseTimer = Math.max(0, p.pauseTimer - dt);
       p.mesh.userData.legL.rotation.x *= 0.85;
       p.mesh.userData.legR.rotation.x *= 0.85;
-      p.mesh.userData.armL.rotation.x *= 0.85;
-      p.mesh.userData.armR.rotation.x *= 0.85;
+      if (pedAct.state === "tea") {
+        p.mesh.userData.armR.rotation.x = -1.05 + Math.sin(now * 0.004 + i) * 0.22;
+        p.mesh.userData.armL.rotation.x *= 0.85;
+      } else if (pedAct.state === "phone") {
+        p.mesh.userData.armR.rotation.x = -1.15;
+        p.mesh.userData.armL.rotation.x = -0.35;
+      } else if (pedAct.state === "wait_transport") {
+        p.mesh.userData.armR.rotation.x = -0.55 + Math.sin(now * 0.003 + i) * 0.15;
+        p.mesh.userData.armL.rotation.x *= 0.85;
+      } else {
+        p.mesh.userData.armL.rotation.x *= 0.85;
+        p.mesh.userData.armR.rotation.x *= 0.85;
+      }
       p.mesh.userData.armR.rotation.z *= 0.85;
     } else {
       const dx = p.targetX - p.x;
@@ -883,11 +905,13 @@ function updateCityPlayers(now, dt) {
           p.targetZ = next.z;
         }
       } else {
-        const step = p.speed * dt;
-        p.x += (dx / dist) * step;
-        p.z += (dz / dist) * step;
-        p.heading = Math.atan2(-dx, -dz);
-        p.walkPhase += dt * (p.speed * 1.35);
+        const effSpeed = p.speed * (pedAct.speedMult || 1);
+        const step = effSpeed * dt;
+        const baseHeading = Math.atan2(-dx, -dz) + (pedAct.avoidYaw || 0);
+        p.x += -Math.sin(baseHeading) * step;
+        p.z += -Math.cos(baseHeading) * step;
+        p.heading = baseHeading;
+        p.walkPhase += dt * (effSpeed * 1.35);
         const swing = Math.sin(p.walkPhase) * 0.48;
         p.mesh.userData.legL.rotation.x = swing;
         p.mesh.userData.legR.rotation.x = -swing;
@@ -920,13 +944,14 @@ const npcVehicles = [
   { kind: "car",  mesh: buildNpcVehicle("car"),  wp: 1, t: 0.5,  speed: 14, pathIdx: 5, segIdx: 0, dir: 1 },
 ];
 for (const n of npcVehicles) scene.add(n.mesh);
+trafficManager.register(npcVehicles);
 
 function getSignalPhase(elapsedSec, offset = 0) {
   const c = (elapsedSec + offset) % 28;
   return c < 15 ? "green" : c < 18 ? "amber" : "red";
 }
 
-function updateSignalsAndTraffic(elapsedSec, dt, weatherMult) {
+function updateSignalsAndTraffic(elapsedSec, dt, weatherMult, rainIntensity = 0, hourIST = 12) {
   const activeSignals = activeDistrict === "osm" && osmCity ? osmCity.signals : signals;
   const phaseByStop = {};
   activeSignals.forEach((sig, i) => {
@@ -940,93 +965,19 @@ function updateSignalsAndTraffic(elapsedSec, dt, weatherMult) {
   const useOsm = activeDistrict === "osm" && osmCity && osmCity.drivablePaths.length > 0;
   const activeLoop = activeDistrict === "kolar" ? KOLAR_LOOP_WP : LOOP_WP;
 
-  for (let ni = 0; ni < npcVehicles.length; ni++) {
-    const n = npcVehicles[ni];
-    let ax, az, bx, bz, laneOffset = 0;
-
-    if (useOsm) {
-      const path = osmCity.drivablePaths[n.pathIdx % osmCity.drivablePaths.length];
-      const pts = path.pts;
-      if (n.segIdx >= pts.length - 1) { n.segIdx = pts.length - 2; n.dir = -1; n.t = 1; }
-      if (n.segIdx < 0) { n.segIdx = 0; n.dir = 1; n.t = 0; }
-      const p0 = n.dir > 0 ? pts[n.segIdx] : pts[n.segIdx + 1];
-      const p1 = n.dir > 0 ? pts[n.segIdx + 1] : pts[n.segIdx];
-      ax = p0.x; az = p0.z; bx = p1.x; bz = p1.z;
-      laneOffset = Math.min(2.6, path.width * 0.22); // Keep strictly inside left-hand asphalt lane!
-    } else {
-      const a = activeLoop[n.wp % activeLoop.length];
-      const b = activeLoop[(n.wp + 1) % activeLoop.length];
-      ax = a.x; az = a.z; bx = b.x; bz = b.z;
-    }
-
-    const dx = bx - ax;
-    const dz = bz - az;
-    const segLen = Math.hypot(dx, dz) || 1;
-    const dirX = dx / segLen;
-    const dirZ = dz / segLen;
-    // Left-hand lane perpendicular offset
-    const perpX = dirZ * laneOffset;
-    const perpZ = -dirX * laneOffset;
-
-    const nx = ax + dx * n.t + perpX;
-    const nz = az + dz * n.t + perpZ;
-
-    // Strict traffic signal compliance (only stop when red/amber signal is AHEAD of vehicle!)
-    let blocked = false;
-    for (const sig of activeSignals) {
-      const phase = phaseByStop[sig.id];
-      if (phase === "red" || phase === "amber") {
-        const sdx = sig.x - nx;
-        const sdz = sig.z - nz;
-        const sDist = Math.hypot(sdx, sdz);
-        const dotForward = (sdx * dirX + sdz * dirZ) / (sDist || 1);
-        if (sDist < 19 && sDist > 3.5 && dotForward > 0.35) {
-          blocked = true;
-          break;
-        }
-      }
-    }
-
-    // Safe following distance behind player or other NPC vehicles ahead in the lane
-    if (!blocked) {
-      const pdx = vehicle.x - nx, pdz = vehicle.z - nz;
-      const pDist = Math.hypot(pdx, pdz);
-      if (pDist < 11 && (pdx * dirX + pdz * dirZ) / (pDist || 1) > 0.45) blocked = true;
-    }
-    if (!blocked) {
-      for (let oi = 0; oi < npcVehicles.length; oi++) {
-        if (oi === ni) continue;
-        const o = npcVehicles[oi];
-        const odx = o.mesh.position.x - nx, odz = o.mesh.position.z - nz;
-        const oDist = Math.hypot(odx, odz);
-        const safeGap = (n.kind === "bus" || o.kind === "bus") ? 17.5 : 13.5;
-        if (oDist < safeGap && (odx * dirX + odz * dirZ) / (oDist || 1) > 0.45) {
-          blocked = true;
-          break;
-        }
-      }
-    }
-
-    if (!blocked) {
-      n.t += (n.speed * weatherMult * dt) / segLen;
-      if (n.t >= 1) {
-        n.t = 0;
-        if (useOsm) {
-          const path = osmCity.drivablePaths[n.pathIdx % osmCity.drivablePaths.length];
-          n.segIdx += n.dir;
-          if (n.segIdx >= path.pts.length - 1) { n.dir = -1; n.segIdx = path.pts.length - 2; }
-          else if (n.segIdx < 0) { n.dir = 1; n.segIdx = 0; }
-        } else {
-          n.wp = (n.wp + 1) % activeLoop.length;
-        }
-      }
-    }
-
-    const px = ax + dx * n.t + perpX;
-    const pz = az + dz * n.t + perpZ;
-    n.mesh.position.set(px, 0.3, pz);
-    n.mesh.rotation.y = Math.atan2(-dx, -dz);
-  }
+  trafficManager.updateTraffic({
+    dt,
+    npcVehicles,
+    activeSignals,
+    phaseByStop,
+    playerVehicle: vehicle,
+    useOsm,
+    osmCity,
+    activeLoop,
+    weatherMult,
+    rainIntensity,
+    hourIST,
+  });
 }
 
 // --- Solid Collision Resolver ---
@@ -2286,7 +2237,7 @@ function animate(now) {
 
   // Traffic slows naturally in rain
   const weatherSpeedMult = 1 - wet * 0.28;
-  updateSignalsAndTraffic(elapsedSec, dt, weatherSpeedMult);
+  updateSignalsAndTraffic(elapsedSec, dt, weatherSpeedMult, wState.rainIntensity, tNow.istHour24);
   updateCityPlayers(now, dt);
 
   // Controls
